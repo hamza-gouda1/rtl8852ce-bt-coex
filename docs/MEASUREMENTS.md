@@ -139,6 +139,52 @@ Reading:
   The clean causal comparison is same-night paired: guard on vs guard off
   with everything else identical; it has not been run yet.
 
+## Wi-Fi association cliff (2026-11-21, evening, new AP)
+
+Same laptop and earbuds, now on a **different access point** ("Beanos",
+channel 4 / 20 MHz — the laptop's own "Hamza" AP on channel 1 the night
+before), audio on SBC-XQ (AAC stopped winning negotiation after a Bluetooth
+controller re-init; SBC-XQ is exonerated as a cause — it runs flawlessly
+with Wi-Fi off). The controller's own AFH assessment masked down to 24–41
+usable channels throughout. The guard kept its restricted map for
+2415–2439 MHz **constant** across every window (the 30 s hold-down covers
+them; its journal shows `mask unchanged` and zero overlap on every
+readback), so Wi-Fi association state was the only variable.
+
+| Window | Wi-Fi radio | TX packets | Rate | Stalls > 50 ms | Starvation |
+|---|---|---:|---:|---:|---:|
+| 10 s | associated | 214 | 21/s | 31 | 5.0 s |
+| 10 s | **off** | 613 | 61/s | **0** | **0.0 s** |
+| 15 s | off | 1,092 | 72.8/s | **0** | **0.0 s** |
+| 15 s | associated | 350 | 23.3/s | 91 | 9.4 s (63%) |
+| 15 s | off | 1,014 | 67.6/s | **0** | **0.0 s** |
+
+The audible report matched the numbers: the associated windows stuttered
+constantly; the Wi-Fi-off windows were clean. Toggling Wi-Fi flips the
+stream between healthy and starved within seconds, in both directions,
+with the AFH classification held constant. Raw capture files:
+`data/association-cliff-*.txt` (`# hci-acl-tx v1` format, seconds/handle/dlen).
+
+Reading:
+
+- **Wi-Fi association alone reproduces the starvation.** Frequency
+  avoidance is verified not to prevent it — with zero overlap confirmed,
+  the affected dimension must be the shared-antenna/time-division
+  coordination, consistent with the documented TDMA/protocol-version
+  mismatch ([ROOT-CAUSE.md](ROOT-CAUSE.md)). This is the first controlled,
+  reversible demonstration of the coexistence damage on this setup.
+- It also **bounds the AFH guard**: its contribution (frequency separation,
+  verified live) does not address this mechanism, and in this environment
+  it cannot keep the stream usable while Wi-Fi is associated.
+- Context: the previous night's guard-active capture on the channel-1 AP
+  showed the same direction at lower severity (34% starvation over 600 s,
+  also with verified zero overlap). The channel-4 environment is harsher.
+- Limits: one laptop, one evening, one AP, SBC-XQ codec, short windows with
+  monitor-side timestamps; what exactly inside "associated" does the damage
+  (AP traffic, scanning, RF front-end contention) is not resolvable from
+  this data. Not yet tested: 5 GHz association, the laptop's own AP in the
+  daytime, a 600 s Wi-Fi-off counterpart.
+
 ## Interpretation
 
 See `ROOT-CAUSE.md`. Raw telemetry: `data/coex_state-121snapshots.log.gz`

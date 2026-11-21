@@ -115,8 +115,12 @@ which other hardware and firmware combinations exhibit the same behavior.
   queues` spikes. The largest burst (78 events in one hour) overlapped A2DP
   streaming — a single observation, not a correlation; the new
   [Wi-Fi health tooling](#whats-in-the-box) exists to measure it properly.
-- **Bluetooth → Wi-Fi direction.** The repository documents Wi-Fi → Bluetooth
-  damage; whether streaming audio degrades Wi-Fi is under investigation with
+- **Bluetooth → Wi-Fi direction — measured.** On a channel-4 AP the opposite
+  cliff was demonstrated: with the AFH map verified at zero overlap, Wi-Fi
+  association alone throttled Bluetooth audio delivery 3× and starved it up
+  to 63% of wall time, reversing within seconds when Wi-Fi is turned off
+  (A/B/A controlled; see [MEASUREMENTS.md](docs/MEASUREMENTS.md)). Whether
+  streaming audio in turn degrades Wi-Fi is still being measured with
   `scripts/wifi-health-capture.sh` + `scripts/analyze-wifi-health.py`.
 - **`[RX_DCK] S1 RXDCK timeout`** in the kernel log on boots where Bluetooth
   audio streams — the shared antenna disturbing the Wi-Fi RF calibration
