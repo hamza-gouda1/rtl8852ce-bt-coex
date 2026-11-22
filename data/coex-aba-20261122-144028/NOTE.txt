@@ -1,0 +1,11 @@
+CAMPUS AP, 5 GHz, 25 Mbit/s UDP LOAD - PATCH 0005 PASSES.
+
+2026-11-22 14:40, "campus-AP" 5 GHz ch 36 (5180 MHz), build
+otree-dbg-0005, WL FW 0.27.129.4, guard active, load -l udp -L 25.
+Stock (assoc-v3): 0 packets and 4.8 kB/s (0% / 7%), BT starved all 15 s /
+11.9 s, load delivered, 0 link events: the cliff is not 2.4-GHz-only.
+Patch 0005 (assoc): 65.1 and 65.1 kB/s (100%), 0 stalls > 50 ms, 0 s
+starvation, load 3293 / 3287 kB/s, ping 11 / 1.2 ms, 0 link events.
+The driver runs action WL_5G with policy OFF_EQ0 (TDMA off, equal
+priority tables), accepted by the firmware with 0005.
+Limits: one AP, two windows per condition, 15 s each.

@@ -1,0 +1,27 @@
+# coex-aba 20261122-145135  iface=wlp108s0 ssid=Hamza Gouda ps0=off dur=15s settle=5s
+# kernel 7.0.13-3-liquorix-amd64; rtw89_core otree-dbg-0005; reports(-r)=1; load(-l)=udp cap(-L)=25Mbit/s; vendor probe: HCI command rejected: status 0x01 (Unknown Command)
+# Interface wlp108s0
+# 	ifindex 3
+# 	wdev 0x1
+# 	addr xx:xx:xx:xx:xx:xx
+# 	type managed
+# 	wiphy 0
+# 	channel 1 (2412 MHz), width: 20 MHz, center1: 2412 MHz
+# 	txpower 20.00 dBm
+# 	multicast TXQ:
+# 		qsz-byt	qsz-pkt	flows	drops	marks	overlmt	hashcol	tx-bytes	tx-packets
+# 		0	0	0	0	0	0	0	0		0
+# window | condition | packets | rate/s | kB/s | stalls>50ms | starvation s | p95 | worst | ping loss/avg | ps | state | guard | SET_CX_POLICY acks | fw TDMA before -> after | Wi-Fi load kB/s | link events
+01-off | off | 1877 | 125.1 | 65.1 | 0 | 0.0 | - | - | - | off |  | guard readbacks 0: none | ret3 x2  | type2/rxfl1/pol0 -> type2/rxfl1/pol0 | - | 0
+02-assoc-v3 | assoc-v3 | 390 | 26.0 | 17.4 | 37 | 9.0 | 331.7 ms | 498.0 ms | 0%/20.501ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) fmt 3 fver 3 policy -1 | guard readbacks 1: 0 overlap  | ret3 x34  | type0/rxfl0/pol1539 -> type0/rxfl0/pol1539 | udp tx 3277 | 0
+03-off | off | 1046 | 69.7 | 43.1 | 0 | 0.0 | - | - | - | off |  | guard readbacks 0: none | ret0 x1 ret3 x1  | type0/rxfl0/pol0 -> type0/rxfl0/pol0 | - | 0
+04-assoc-pauto | assoc-pauto | 1768 | 117.9 | 64.4 | 1 | 0.1 | 63.5 ms | 63.5 ms | 0%/100.804ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) fmt 0 fver -1 policy 1538 | guard readbacks 0: none | ret0 x2 ret3 x28  | type2/rxfl1/pol1538 -> type2/rxfl1/pol1538 | udp tx 2635 | 0
+05-off | off | 1875 | 125.0 | 65.1 | 0 | 0.0 | - | - | - | off |  | guard readbacks 0: none | ret3 x2  | type2/rxfl1/pol0 -> type2/rxfl1/pol0 | - | 0
+06-assoc-pauto50 | assoc-pauto50 | 1874 | 124.9 | 65.1 | 0 | 0.0 | - | - | 0%/70.379ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) fmt 0 fver -1 policy 1536 | guard readbacks 1: 0 overlap  | ret0 x2 ret3 x30  | type2/rxfl1/pol1536 -> type2/rxfl1/pol1536 | udp tx 3204 | 0
+07-off | off | 1875 | 125.0 | 65.1 | 0 | 0.0 | - | - | - | off |  | guard readbacks 0: none | ret3 x2  | type2/rxfl1/pol0 -> type2/rxfl1/pol0 | - | 0
+08-assoc | assoc | 1875 | 125.0 | 65.1 | 0 | 0.0 | - | - | 0%/60.591ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) fmt 0 fver -1 policy -1 | guard readbacks 0: none | ret0 x2 ret3 x32  | type2/rxfl0/pol1539 -> type2/rxfl1/pol1539 | udp tx 3291 | 0
+09-off | off | 1877 | 125.1 | 65.1 | 0 | 0.0 | - | - | - | off |  | guard readbacks 0: none | ret3 x1  | type2/rxfl1/pol0 -> type2/rxfl1/pol0 | - | 0
+10-assoc-pauto | assoc-pauto | 1689 | 112.6 | 63.9 | 2 | 0.1 | 73.4 ms | 73.4 ms | 0%/60.195ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) fmt 0 fver -1 policy 1538 | guard readbacks 1: 0 overlap  | ret0 x2 ret3 x28  | type2/rxfl1/pol1538 -> type2/rxfl1/pol1538 | udp tx 3338 | 0
+11-off | off | 1875 | 125.0 | 65.1 | 0 | 0.0 | - | - | - | off |  | guard readbacks 0: none | ret3 x2  | type2/rxfl1/pol0 -> type2/rxfl1/pol0 | - | 0
+12-assoc-pauto50 | assoc-pauto50 | 1874 | 124.9 | 65.1 | 0 | 0.0 | - | - | 0%/75.722ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) fmt 0 fver -1 policy 1536 | guard readbacks 0: none | ret0 x2 ret3 x30  | type2/rxfl1/pol1536 -> type2/rxfl1/pol1536 | udp tx 3280 | 0
+13-off | off | 1877 | 125.1 | 65.1 | 0 | 0.0 | - | - | - | off |  | guard readbacks 0: none | ret3 x2  | type2/rxfl1/pol0 -> type2/rxfl1/pol0 | - | 0

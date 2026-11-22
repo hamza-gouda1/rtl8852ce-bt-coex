@@ -1,0 +1,15 @@
+PHONE HOTSPOT, 2.4 GHz, 25 Mbit/s UDP LOAD - PS-TDMA POLICIES PASS.
+
+2026-11-22 14:51, phone hotspot "Hamza Gouda" 2.4 GHz ch 1 (-29 dBm),
+build otree-dbg-0005, WL FW 0.27.129.4, guard active, load -l udp -L 25.
+Stock (assoc-v3, 1 window): 17.4 kB/s (27%), BT starved 9.0 of 15 s.
+Forced PAUTO_TD20B1 (assoc-pauto, 1538): 64.4 / 63.9 kB/s (99% / 98%),
+1 / 2 stalls, load 2635 / 3338 kB/s, ping ~60-100 ms, 0 link events.
+Forced PAUTO_TD50B1 (assoc-pauto50, 1536): 65.1 / 65.1 kB/s (100%),
+0 stalls, load 3204 / 3280 kB/s, ping 70 / 76 ms, 0 link events.
+Driver's own choice (assoc): it rated Wi-Fi busy and ran PAUTO_TDW1B1
+(1539): 65.1 kB/s, 0 stalls, load 3291 kB/s, 0 link events.
+Every policy above ran with rx_flow_ctrl 1 (null-frame handshake),
+verified by readback. A hotspot is a lenient AP: it never deauthenticated
+the station even with the handshake-less idle policy (see 145753).
+Limits: one stock window only; 15 s windows.

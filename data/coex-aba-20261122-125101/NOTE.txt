@@ -1,0 +1,10 @@
+CAMPUS AP, 2.4 GHz, NO LOAD - MILD CLIFF; ONE PATCH-0005 WINDOW INVALID.
+
+2026-11-22 12:51, campus AP "campus-AP" pinned to one BSSID on 2.4 GHz
+ch 6 (-56..-60 dBm), build otree-dbg-0005, WL FW 0.27.129.4, guard active.
+Stock encoding (assoc-v3): 56.6 and 62.6 kB/s (87% / 96% of Wi-Fi off).
+Patch 0005 (assoc): window 08 65.1 kB/s (100%). Window 04 is not a valid
+associated condition: the AP deauthenticated the station (reason 7) 2 s
+into the capture and the link was down ~9 of 15 s (ping 100% loss). The
+link-event column did not exist yet; see the journal timeline in the
+session notes / docs/MEASUREMENTS.md.

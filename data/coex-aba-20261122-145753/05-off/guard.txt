@@ -1,0 +1,1 @@
+Nov 22 14:59:20 hamza-gouda-ASUS-TUF-Gaming-F16-FX608JHR-FX608JHR bt-afh-guard[49528]: Wi-Fi link lost; holding the last mask for 30 s (flap protection)

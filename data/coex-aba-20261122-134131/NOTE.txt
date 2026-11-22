@@ -1,0 +1,6 @@
+REPEAT OF coex-aba-20261122-133538 (same AP, load and build).
+
+2026-11-22 13:41. Stock (assoc-v3): 5.1 and 6.6 kB/s (8% / 10%), load
+delivered, 0 link events. Patch 0005: window 04 audio 100% with Wi-Fi
+dead (load 0, 3 link events); window 08 could not re-associate within
+40 s and the run stopped there. Same failure as 13:35.

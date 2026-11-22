@@ -1,0 +1,14 @@
+CAMPUS AP, 2.4 GHz, 25 Mbit/s UDP LOAD - SEVERE CLIFF ON STOCK; PATCH 0005
+LOSES THE LINK.
+
+2026-11-22 13:35, "campus-AP" pinned to one BSSID, 2.4 GHz ch 6, build
+otree-dbg-0005, WL FW 0.27.129.4, guard active, load: coex-aba.sh -l udp
+-L 25 (UDP to the gateway's discard port, ~3.1-3.3 MB/s achieved).
+Stock (assoc-v3): 10.4 and 5.4 kB/s (16% / 8%), BT starved 10.2 / 10.4 of
+15 s, load fully delivered, 0 link events.
+Patch 0005 (assoc): audio 100% but NOT a pass - Wi-Fi load 0 kB/s, ping
+100% loss, 3 link events per window: the AP deauthenticated the station
+(reason 7) 8-9 s after each association. The driver was running
+AUTO_TD20B1 (policy 1282, rx_flow_ctrl 0) - TDMA without the null-frame
+power-save handshake. The off windows after stock windows (03, 07, ~72%)
+are the encoder recovering, with 0 stalls.

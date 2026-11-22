@@ -1,0 +1,50 @@
+
+
+
+** Page:  3/RunCNT: 79 **
+========== [BTC FEATURE SUB VER] ==========
+ [FW/DRV]        : fcxbtcrpt[4/4], fcxtdma[4/4], fcxslots[0/1], fcxcysta[0/3]
+ [FW/DRV]        : fcxstep[0/3], fcxnullsta[2/2], fcxmreg[0/1], fcxgpiodbg[0/1]
+ [FW/DRV]        : fcxbtver[1/1], fcxbtscan[0/1], fcxbtafh[2/2], fcxbtdevinfo[1/1]
+ [FW/DRV]        : fcxosi[0/0], fcxmlo[0/0],
+========== [BTC COEX INFO (RTL8852C)] ==========
+ [coex_version]  : Coex:9.0.0(branch:19), WL_FW_coex:7.12.0(branch:27)(Match, desired:6.0.0), BT_FW_coex:7(Match, desired:7)
+ [sub_module]    : WL_FW:0.27.129.4, BT_FW:0x1f0d7225(patch)
+ [hw_info]       : cv:1, rfe_type:0x1, ant_iso:10, ant_pg:2, 3rd_coex:0, dbcc:0, tx_num:2, rx_num:2
+========== [WL Status] ==========
+ [status]        : link_mode:2G_STA, rf_off:1, power_save:0, scan:N(band:0/phy_map:0x0), connecting:N, roam:N, 4way:N, init_ok:Y
+ [port_0]        : role=1(phy-0), connect=LINKED(client_cnt=-1), mode=0, center_ch=6, bw=0, mac_id=0, max_tx_time=0us, max_tx_retry=0
+ [port_0]        : rssi=-110dBm(0), busy=0, dir=UL, tx[rate:0/busy_level:0], rx[rate:0/busy_level:0/drop:0]
+ [port_0]        : role=1(phy-0), connect=LINKED(client_cnt=-1), mode=0, center_ch=6, bw=0, mac_id=0, max_tx_time=0us, max_tx_retry=0
+ [port_0]        : rssi=-110dBm(0), busy=0, dir=UL, tx[rate:0/busy_level:0], rx[rate:0/busy_level:0/drop:0]
+========== [BT Status] ==========
+ [status]        : enable:Y, btg:Y, connect:Y, igno_wl:N, mailbox_avl:Y, rfk_state:0x0
+ [profile]       : profile:A2DP, multi-link:N, role:Master, ble-connect:N, CQDDR:N, A2DP_active:Y, PAN_active:N
+ [link]          : rssi:-44dBm(lvl:4), tx_rate:2M,  acl_busy!! afh_map[ffff_c000_0000_0fff_fffe], wl_ch_map[en:0/ch:0/bw:32]
+ [stat_cnt]      : retry:42, relink:0, rate_chg:0, reinit:0, reenable:1, role-switch:0, afh:1, inq_page:0(inq:0/page:0), igno_wl:0
+ [A2DP]          : type:Legacy, bit-pool:0, flush-time:0, vid:0x0, Dev-name:0x756f73, sut_pwr:0, golden-rx:0
+ [bt_info]       : raw_data[49 07 ce 00 04 00] (type:auto/cnt:65/same:14)
+ [trx_req_cnt]   : Hi-rx = 134, Hi-tx = 0, Lo-rx = 337, Lo-tx = 797 (bt_polut_wl_tx = 0)
+ [bt_txpwr_lvl]  : br_index:NA, le_index:NA, br_dbm:4 dBm[def], le_dbm:4 dBm[def]
+========== [Mechanism Status (Auto)] ==========
+ [status]        : type:shared, reason:NTFY_ROLE_INFO(), action:WL_OFF(), ant_path:WOFF, init_mode:NORMAL, run_cnt:79
+ [dm_steps]      : -> OFFE_2GBWMIXB       -> UPDATE_BT_INFO -> WL_25G_MCC   -> OFFE_2GBWMIXB       -> NTFY_SWBAND    -> WL_25G_MCC   
+ [dm_steps]      : -> OFFE_2GBWMIXB       -> NTFY_SCAN_FINISH-> BT_A2DP      -> PAUTO_TDW1B1        -> NTFY_SCAN_START-> WL_25G_MCC   
+ [dm_steps]      : -> OFFE_2GBWMIXB       -> NTFY_SWBAND    -> WL_25G_MCC   -> OFFE_2GBWMIXB       -> NTFY_SCAN_FINISH-> BT_A2DP      
+ [dm_steps]      : -> PAUTO_TDW1B1        -> UPDATE_BT_INFO -> BT_A2DP      -> PAUTO_TDW1B1        -> NTFY_ROLE_INFO -> BT_A2DP      
+ [dm_steps]      : -> PAUTO_TDW1B1        -> NTFY_RADIO_STATE-> WL_OFF       -> OFF_BT              -> NTFY_POWEROFF  -> NTFY_ROLE_INFO
+ [dm_flag]       : wl_only:0, bt_only:0, igno_bt:1, free_run:0, wl_ps_ctrl:0, wl_mimo_ps:0, leak_ap:0, fw_offload:N
+ [trx_ctrl]      : wl_rssi_lvl:2, para_lvl:1, wl_tx_pwr:orig, wl_rx_lvl:2, bt_tx_pwr_dec:0, bt_rx_lna:7(Hi-tbl), wl_btg_rx:1
+ [dm_ctrl]       : wl_tx_limit[en:0/max_t:5280us/max_retry:31], bt_slot_reg:0-TU, bt_scan_rx_low_pri:0
+ [error]         : len-mismatch: 0x488, 
+ [tdma_policy]   : type:0, rx_flow_ctrl:0, tx_pause:0, wl_toggle_n:0, leak_n:0, ext_ctrl:0, policy_type:0
+ [slot_list]     :   OFF[100/0xe5555555/0],   B2W[005/0xea5a5a5a/1],    W1[020/0xea5a5a5a/1],    W2[015/0xea5a5a5a/1],   W2B[015/0xea5a5a5a/1]
+ [slot_list]     :    B1[250/0xe5555555/0],    B2[007/0xea5a5a5a/0],    B3[005/0xe5555555/0],    B4[050/0xe5555555/0],    LK[020/0xea5a5a5a/1]
+ [slot_list]     :   BLK[500/0x55555555/0],   E2G[005/0xe5555555/0],   E5G[005/0xffffffff/1],   EBT[080/0xe5555555/0], ENULL[005/0x55555555/0]
+ [slot_list]     :   WLK[250/0xea5a5a5a/0], W1FDD[050/0xffffffff/1], B1FDD[050/0xffffdfff/1]========== [HW Status] ==========
+ [scoreboard]    : WL->BT:0x00000000(cnt:19), BT->WL:0x4001251b(total:24, bt_update:19)
+ [gnt_status]    : pta_owner:HW, phy-0[gnt_wl:HW-1/gnt_bt:HW-1], phy-1[gnt_wl:SW-0/gnt_bt:HW-0]
+========== [Statistics] ==========
+ [summary]       : h2c_cnt=5635(fail:0), c2h_cnt=4857, rpt_cnt=1489, rpt_map=0x0 (WL FW report invalid!!)
+ [notify_cnt]    : total=36, show_coex_info=3, power_on=0, init_coex=1, power_off=1, radio_state=2, role_info=4, wl_rfk=3, wl_sta=7
+ [notify_cnt]    : scan_start=4, scan_finish=4, switch_band=5, special_pkt=1, timer=1, control=0, customerize=0

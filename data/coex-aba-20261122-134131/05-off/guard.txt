@@ -1,0 +1,2 @@
+Nov 22 13:43:19 hamza-gouda-ASUS-TUF-Gaming-F16-FX608JHR-FX608JHR bt-afh-guard[79690]: live map handle 1: 41 ch used, 0 overlap with Wi-Fi 2425-2449 MHz
+Nov 22 13:43:24 hamza-gouda-ASUS-TUF-Gaming-F16-FX608JHR-FX608JHR bt-afh-guard[79810]: Wi-Fi link lost; holding the last mask for 30 s (flap protection)
