@@ -40,7 +40,7 @@ rtw89_8852c-y := rtw8852c.o \
 
 rtw89_8852ce-y := rtw8852ce.o
 
-ccflags-y += -DCONFIG_RTW89_DEBUG -DCONFIG_RTW89_DEBUGFS
+ccflags-y += -DCONFIG_RTW89_DEBUG -DCONFIG_RTW89_DEBUGMSG -DCONFIG_RTW89_DEBUGFS
 
 .PHONY: all clean
 all:

@@ -1,0 +1,133 @@
+From: Hamza Gouda <hraafat357@gmail.com>
+Subject: [PATCH] rtw89: coex: keep parsing after a length-mismatched report; add TDMA diagnostic knobs
+
+On RTL8852C (WL FW 0.27.125.0) every MREG report arrives with a length
+that differs from sizeof(struct rtw89_btc_fbtc_mreg_val_v1), and
+_chk_btc_report() returning 0 made _parse_btc_report() drop every report
+behind it in the same C2H. BT_VER, BT_SCAN, BT_AFH and BT_DEVICE all
+follow MREG, so the driver never saw them (btc_info: BT_FW_coex:0,
+fcxbtver[0/1], empty afh_map). Consume the mismatched report instead.
+
+Investigation-only knobs:
+  btc_rpt_wl_all  request the firmware TDMA + CYCLE reports
+  btc_tdma_fver   override the TDMA TLV version byte
+  btc_tdma_fmt    pick the TDMA TLV encoding (1, 3 or 7)
+  btc_policy_no_slot  send SET_CX_POLICY without the slot-table TLV
+
+--- a/drivers/net/wireless/realtek/rtw89/coex.c
++++ b/drivers/net/wireless/realtek/rtw89/coex.c
+@@ -1693,7 +1693,13 @@
+ 			    __func__, rpt_type, rpt_len, pcinfo->req_len);
+ 
+ 		pcinfo->valid = 0;
+-		return 0;
++		/* Skip only this report. Returning 0 makes _parse_btc_report()
++		 * drop every report that follows in the same C2H; on RTL8852C
++		 * the MREG report never matches and BT_VER/BT_SCAN/BT_AFH/
++		 * BT_DEVICE behind it were never parsed. The caller already
++		 * checked that rpt_len fits inside the buffer.
++		 */
++		return rpt_len + BTC_RPT_HDR_SIZE;
+ 	} else if (!pfinfo || !rpt_content || !pcinfo->req_len) {
+ 		pfwinfo->err[BTFRE_EXCEPTION]++;
+ 		pcinfo->valid = 0;
+@@ -2216,6 +2222,29 @@
+ #define BTC_TLV_HDR_LEN 2
+ #define BTC_TLV_HDR_LEN_V7 3
+ 
++/* Diagnostic knobs (out-of-tree investigation build only). */
++static bool _btc_rpt_wl_all;
++module_param_named(btc_rpt_wl_all, _btc_rpt_wl_all, bool, 0644);
++MODULE_PARM_DESC(btc_rpt_wl_all,
++		 "Also request the firmware TDMA and CYCLE reports (Y/N), so btc_info shows live TDMA state");
++
++static int _btc_tdma_fver = -1;
++static int _btc_tdma_fver_sent = -1;
++module_param_named(btc_tdma_fver, _btc_tdma_fver, int, 0644);
++MODULE_PARM_DESC(btc_tdma_fver,
++		 "Override the fver byte of the v3 TDMA policy TLV (-1 = driver default); a change forces a re-send");
++
++static int _btc_tdma_fmt;
++static int _btc_tdma_fmt_sent;
++module_param_named(btc_tdma_fmt, _btc_tdma_fmt, int, 0644);
++MODULE_PARM_DESC(btc_tdma_fmt,
++		 "TDMA TLV encoding: 0 = driver default, 1 = raw 8-byte struct, 3 = fver-prefixed 12-byte, 7 = v7 3-byte TLV header; a change forces a re-send");
++
++static bool _btc_policy_no_slot;
++module_param_named(btc_policy_no_slot, _btc_policy_no_slot, bool, 0644);
++MODULE_PARM_DESC(btc_policy_no_slot,
++		 "Leave the slot-table TLV out of SET_CX_POLICY (Y/N), to test the TDMA TLV alone");
++
+ static void _append_tdma(struct rtw89_dev *rtwdev)
+ {
+ 	struct rtw89_btc *btc = &rtwdev->btc;
+@@ -2226,33 +2255,42 @@
+ 	struct rtw89_btc_fbtc_tdma *v;
+ 	struct rtw89_btc_fbtc_tdma_v3 *v3;
+ 	u16 len = btc->policy_len;
++	int fmt = (_btc_tdma_fmt == 1 || _btc_tdma_fmt == 3 || _btc_tdma_fmt == 7) ?
++		  _btc_tdma_fmt : ver->fcxtdma;
+ 
+ 	if (!btc->update_policy_force &&
++	    _btc_tdma_fver == _btc_tdma_fver_sent &&
++	    _btc_tdma_fmt == _btc_tdma_fmt_sent &&
+ 	    !memcmp(&dm->tdma, &dm->tdma_now, sizeof(dm->tdma))) {
+ 		rtw89_debug(rtwdev,
+ 			    RTW89_DBG_BTC, "[BTC], %s(): tdma no change!\n",
+ 			    __func__);
+ 		return;
+ 	}
++	_btc_tdma_fmt_sent = _btc_tdma_fmt;
++	_btc_tdma_fver_sent = _btc_tdma_fver;
++	rtw89_debug(rtwdev, RTW89_DBG_BTC,
++		    "[BTC], %s(): tlv fmt=%d fver=%d\n", __func__, fmt,
++		    _btc_tdma_fver >= 0 ? _btc_tdma_fver : ver->fcxtdma);
+ 
+ 	tlv = (struct rtw89_btc_btf_tlv *)&btc->policy[len];
+ 	tlv->type = CXPOLICY_TDMA;
+-	if (ver->fcxtdma == 1) {
++	if (fmt == 1) {
+ 		v = (struct rtw89_btc_fbtc_tdma *)&tlv->val[0];
+ 		tlv->len = sizeof(*v);
+ 		*v = dm->tdma;
+ 		btc->policy_len += BTC_TLV_HDR_LEN + sizeof(*v);
+-	} else if (ver->fcxtdma == 7) {
++	} else if (fmt == 7) {
+ 		tlv_v7 = (struct rtw89_btc_btf_tlv_v7 *)&btc->policy[len];
+ 		tlv_v7->len = sizeof(dm->tdma);
+-		tlv_v7->ver = ver->fcxtdma;
++		tlv_v7->ver = _btc_tdma_fver >= 0 ? (u8)_btc_tdma_fver : ver->fcxtdma;
+ 		tlv_v7->type = CXPOLICY_TDMA;
+ 		memcpy(tlv_v7->val, &dm->tdma, tlv_v7->len);
+ 		btc->policy_len += BTC_TLV_HDR_LEN_V7 + tlv_v7->len;
+ 	} else {
+ 		tlv->len = sizeof(*v3);
+ 		v3 = (struct rtw89_btc_fbtc_tdma_v3 *)&tlv->val[0];
+-		v3->fver = ver->fcxtdma;
++		v3->fver = _btc_tdma_fver >= 0 ? (u8)_btc_tdma_fver : ver->fcxtdma;
+ 		v3->tdma = dm->tdma;
+ 		btc->policy_len += BTC_TLV_HDR_LEN + sizeof(*v3);
+ 	}
+@@ -2368,6 +2406,9 @@
+ {
+ 	struct rtw89_btc *btc = &rtwdev->btc;
+ 
++	if (_btc_policy_no_slot)
++		return;
++
+ 	if (btc->ver->fcxslots == 7)
+ 		_append_slot_v7(rtwdev);
+ 	else
+@@ -5629,6 +5670,10 @@
+ 	else
+ 		rtw89_btc_fw_en_rpt(rtwdev, RPT_EN_BT_VER_INFO, 0);
+ 
++	/* en_rpt is a no-op when the map is unchanged */
++	rtw89_btc_fw_en_rpt(rtwdev, RPT_EN_TDMA, _btc_rpt_wl_all);
++	rtw89_btc_fw_en_rpt(rtwdev, RPT_EN_CYCLE, _btc_rpt_wl_all);
++
+ 	if (dm->run_reason == BTC_RSN_NTFY_INIT ||
+ 	    dm->run_reason == BTC_RSN_NTFY_RADIO_STATE ||
+ 	    dm->run_reason == BTC_RSN_NTFY_POWEROFF) {
+-- 
+Signed-off-by: Hamza Gouda <hraafat357@gmail.com>
