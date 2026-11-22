@@ -48,7 +48,7 @@
 # while associated), the guard journal for the window, and the ACL capture.
 #
 # Usage (music must already be playing to the earbuds):
-#   sudo bash scripts/coex-aba.sh [-r] [-l MODE] [-d SECONDS] [-s SETTLE] [-i IFACE] COND...
+#   sudo bash scripts/coex-aba.sh [-r] [-l MODE] [-L MBPS] [-d SECONDS] [-s SETTLE] [-i IFACE] COND...
 #   -r  request the firmware's TDMA + CYCLE reports for the whole run
 #       (patch-0003 parameter rtw89_core.btc_rpt_wl_all), so each btc_info
 #       snapshot shows the TDMA state the firmware is actually running
@@ -61,6 +61,12 @@
 #             per associated window (e.g. 50 Mbit/s x 15 s = ~95 MB).
 #       udp   a UDP flood to the gateway's discard port (Wi-Fi transmit).
 #             Local only: it never leaves the AP, so no mobile data.
+#   -L  cap the udp load at MBPS Mbit/s (default: unlimited). An unlimited
+#       flood got the laptop deauthenticated by a campus AP; a cap keeps the
+#       link up while still loading it.
+# The summary's last column counts link events per window (deauth,
+# disassociation, auth timeouts, reassociation): a window with any is not a
+# clean "associated" condition.
 #   default sequence: off assoc assoc-ps assoc assoc-ignwl assoc off
 # On exit (normal, error or Ctrl-C) it restores: ignore-WLAN-act 0, the
 # original power-save setting, and the Wi-Fi radio on.
@@ -72,17 +78,20 @@ IFACE=""
 HCI=hci0
 RPT=0
 LOAD=none
-while getopts "rl:d:s:i:" o; do
+MBPS=0
+while getopts "rl:L:d:s:i:" o; do
     case $o in
         r) RPT=1 ;;
         l) LOAD=$OPTARG ;;
+        L) MBPS=$OPTARG ;;
         d) DUR=$OPTARG ;;
         s) SETTLE=$OPTARG ;;
         i) IFACE=$OPTARG ;;
-        *) echo "usage: $0 [-r] [-l down|udp] [-d SECONDS] [-s SETTLE] [-i IFACE] COND..." >&2; exit 2 ;;
+        *) echo "usage: $0 [-r] [-l down|udp] [-L MBPS] [-d SECONDS] [-s SETTLE] [-i IFACE] COND..." >&2; exit 2 ;;
     esac
 done
 case $LOAD in none|down|udp) ;; *) echo "[FAIL] -l takes down or udp" >&2; exit 2 ;; esac
+case $MBPS in ''|*[!0-9]*) echo "[FAIL] -L takes a whole number of Mbit/s" >&2; exit 2 ;; esac
 LOAD_URL=${COEX_LOAD_URL:-https://speed.cloudflare.com/__down?bytes=2000000000}
 shift $((OPTIND - 1))
 [ $# -gt 0 ] || set -- off assoc assoc-ps assoc assoc-ignwl assoc off
@@ -132,11 +141,14 @@ if [ "$LOAD" = down ]; then
     echo "[*] -l down: probe fetched $((GOT / 1000)) kB in 3 s; $NA loaded windows will download about $((GOT * (DUR + 2) * NA / 3 / 1000000)) MB (mobile data on a hotspot)"
 fi
 
-load_start() {   # starts the load in the background; prints the PIDs
+load_start() {   # $1 log file; starts the load in the background, prints the PIDs
+    # The background jobs must not hold the caller's stdout: LOADPIDS=$(...)
+    # waits for every holder of that pipe, which would run the whole load
+    # before the capture instead of during it.
     case $LOAD in
         down)
             for _ in 1 2 3 4; do
-                as_user curl -s -o /dev/null --max-time $((DUR + 4)) "$LOAD_URL" &
+                as_user curl -sS -o /dev/null --max-time $((DUR + 4)) "$LOAD_URL" >> "$1" 2>&1 &
                 echo $!
             done ;;
         udp)
@@ -144,11 +156,20 @@ load_start() {   # starts the load in the background; prints the PIDs
 import socket, sys, time
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 s.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, sys.argv[3].encode())
-buf, end = bytes(1400), time.monotonic() + float(sys.argv[2])
+buf = bytes(1400)
+t0 = time.monotonic(); end = t0 + float(sys.argv[2])
+rate = int(sys.argv[4]) * 1e6 / 8          # bytes/s, 0 = unlimited
+sent = 0
 while time.monotonic() < end:
-    try: s.sendto(buf, (sys.argv[1], 9))
-    except OSError: time.sleep(0.001)
-' "$GW" $((DUR + 4)) "$IFACE" &
+    if rate:
+        ahead = sent / rate - (time.monotonic() - t0)
+        if ahead > 0:
+            time.sleep(ahead)
+    try:
+        s.sendto(buf, (sys.argv[1], 9)); sent += len(buf)
+    except OSError:
+        time.sleep(0.001)
+' "$GW" $((DUR + 4)) "$IFACE" "$MBPS" >> "$1" 2>&1 &
             echo $! ;;
     esac
 }
@@ -245,10 +266,10 @@ PROBE=$(ignwl 0)
 echo "[*] vendor mailbox probe 0xfc8f [1b 01 00]: $PROBE"
 {
     echo "# coex-aba $STAMP  iface=$IFACE ssid=$SSID0 ps0=$PS0 dur=${DUR}s settle=${SETTLE}s"
-    echo "# kernel $(uname -r); rtw89_core $(cat /sys/module/rtw89_core/version 2>/dev/null); reports(-r)=$RPT; load(-l)=$LOAD; vendor probe: $PROBE"
+    echo "# kernel $(uname -r); rtw89_core $(cat /sys/module/rtw89_core/version 2>/dev/null); reports(-r)=$RPT; load(-l)=$LOAD cap(-L)=${MBPS}Mbit/s; vendor probe: $PROBE"
     [ "$LOAD" = down ] && echo "# load URL: $LOAD_URL"
     iw dev "$IFACE" info | sed 's/^/# /'
-    echo "# window | condition | packets | rate/s | kB/s | stalls>50ms | starvation s | p95 | worst | ping loss/avg | ps | state | guard | SET_CX_POLICY acks | fw TDMA before -> after | Wi-Fi load kB/s"
+    echo "# window | condition | packets | rate/s | kB/s | stalls>50ms | starvation s | p95 | worst | ping loss/avg | ps | state | guard | SET_CX_POLICY acks | fw TDMA before -> after | Wi-Fi load kB/s | link events"
 } > "$SUMMARY"
 
 n=0
@@ -278,7 +299,7 @@ for c in "$@"; do
     LOADPIDS=""
     LDIR=""
     if [ "$c" != off ] && [ "$LOAD" != none ]; then
-        LOADPIDS=$(load_start)
+        LOADPIDS=$(load_start "$WD/load.log")
         case $LOAD in down) LDIR=rx ;; udp) LDIR=tx ;; esac
         sleep 2
     fi
@@ -288,6 +309,7 @@ for c in "$@"; do
         ( while :; do echo "$(date +%s.%N) $(ignwl 1)"; sleep 0.25; done ) > "$WD/ignwl-sends.txt" 2>&1 &
         REPID=$! ;;
     esac
+    TC=$(date +%s)
     python3 scripts/hci-acl-capture.py "$DUR" "$WD/acl.txt" --hci "$HCI" > "$WD/capture.log" 2>&1
     LKBS="-"
     if [ -n "$LDIR" ]; then
@@ -324,11 +346,13 @@ for c in "$@"; do
         ACKS=$(grep -o 'class: 16, func: 3, ret: [0-9]*' "$WD/kernel.txt" | sed 's/.*ret: //' | sort | uniq -c | awk '{ printf "ret%s x%s ", $2, $1 }')
         ACKS=${ACKS:-none}
     fi
+    # Link events during the capture (the reconnect before it is expected).
+    LINKEV=$(journalctl -k --since "@$TC" --no-pager 2>/dev/null | grep -cE "$IFACE: (deauthenticated|disassociated|authentication with .* timed out|associated)")
     tdma_of() { grep -h tdma_policy "$1" 2>/dev/null | sed -n 's/.*type:\([0-9]*\), rx_flow_ctrl:\([0-9]*\).*/type\1\/rxfl\2/p'; }
     TD="$(tdma_of "$WD/btc_before.txt") -> $(tdma_of "$WD/btc_after.txt")"
-    printf "%s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | guard readbacks %s: %s | %s | %s | %s\n" \
+    printf "%s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | guard readbacks %s: %s | %s | %s | %s | %s\n" \
         "$W" "$c" "${PKTS:-?}" "$RATE" "$BPS" "${STALLS:-?}" "${STARV:-?}" "${P95:-?}" "${WORST:-?}" \
-        "$PING" "${PS:-?}" "${STATE:-}" "$GUARD" "${OVL:-none}" "$ACKS" "$TD" "$LKBS" | tee -a "$SUMMARY"
+        "$PING" "${PS:-?}" "${STATE:-}" "$GUARD" "${OVL:-none}" "$ACKS" "$TD" "$LKBS" "$LINKEV" | tee -a "$SUMMARY"
 done
 
 echo "[*] results: $OUT (summary.txt has one line per window)"
