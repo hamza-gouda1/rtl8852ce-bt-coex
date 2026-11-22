@@ -1,0 +1,62 @@
+From: Hamza Gouda <hraafat357@gmail.com>
+Subject: [PATCH] rtw89: coex: RTL8852C: send the TDMA policy in the encoding the firmware accepts
+
+On RTL8852C (WL FW 0.27.125.0 and 0.27.129.4) every SET_CX_POLICY H2C
+was answered with done-ack ret 3 and the firmware TDMA report stayed at
+type 0: no TDMA and no null-packet flow control ever ran, whatever policy
+the coex engine chose. The firmware reports its TDMA struct as fver 4.
+Of the three encodings the driver knows, only the 3-byte TLV header with
+a version byte (the fcxtdma 7 layout) carrying version 4 was accepted
+(ret 0); the firmware TDMA report then followed the commanded type and
+rx flow control field by field (measured 2026-11-22 on fw 0.27.129.4).
+
+Set fcxtdma = 4 for the RTL8852C 0.27.57+ entry, encode version 4 with
+the v7 TLV header, and parse/compare the version-4 TDMA report with the
+v3 report layout it shares (same 12-byte length).
+
+--- a/drivers/net/wireless/realtek/rtw89/coex.c
++++ b/drivers/net/wireless/realtek/rtw89/coex.c
+@@ -182,7 +182,7 @@
+ 	 .max_role_num = 6, .fcxosi = 0,  .fcxmlo = 0,   .bt_desired = 7,
+ 	},
+ 	{RTL8852C, RTW89_FW_VER_CODE(0, 27, 57, 0),
+-	 .fcxbtcrpt = 4, .fcxtdma = 3,    .fcxslots = 1, .fcxcysta = 3,
++	 .fcxbtcrpt = 4, .fcxtdma = 4,    .fcxslots = 1, .fcxcysta = 3,
+ 	 .fcxstep = 3,   .fcxnullsta = 2, .fcxmreg = 1,  .fcxgpiodbg = 1,
+ 	 .fcxbtver = 1,  .fcxbtscan = 1,  .fcxbtafh = 2, .fcxbtdevinfo = 1,
+ 	 .fwlrole = 1,   .frptmap = 3,    .fcxctrl = 1,  .fcxinit = 0,
+@@ -1487,7 +1487,8 @@
+ 			pfinfo = &pfwinfo->rpt_fbtc_tdma.finfo.v1;
+ 			pcinfo->req_len = sizeof(pfwinfo->rpt_fbtc_tdma.finfo.v1);
+ 			fwsubver->fcxtdma = 0;
+-		} else if (ver->fcxtdma == 3 || ver->fcxtdma == 7) {
++		} else if (ver->fcxtdma == 3 || ver->fcxtdma == 4 ||
++			   ver->fcxtdma == 7) {
+ 			pfinfo = &pfwinfo->rpt_fbtc_tdma.finfo.v3;
+ 			pcinfo->req_len = sizeof(pfwinfo->rpt_fbtc_tdma.finfo.v3);
+ 			fwsubver->fcxtdma = pfwinfo->rpt_fbtc_tdma.finfo.v3.fver;
+@@ -1901,7 +1902,8 @@
+ 				     memcmp(&dm->tdma_now,
+ 					    &pfwinfo->rpt_fbtc_tdma.finfo.v1,
+ 					    sizeof(dm->tdma_now)));
+-		else if (ver->fcxtdma == 3 || ver->fcxtdma == 7)
++		else if (ver->fcxtdma == 3 || ver->fcxtdma == 4 ||
++			 ver->fcxtdma == 7)
+ 			_chk_btc_err(rtwdev, BTC_DCNT_TDMA_NONSYNC,
+ 				     memcmp(&dm->tdma_now,
+ 					    &pfwinfo->rpt_fbtc_tdma.finfo.v3.tdma,
+@@ -2280,7 +2282,11 @@
+ 		tlv->len = sizeof(*v);
+ 		*v = dm->tdma;
+ 		btc->policy_len += BTC_TLV_HDR_LEN + sizeof(*v);
+-	} else if (fmt == 7) {
++	} else if (fmt == 4 || fmt == 7) {
++		/* fcxtdma 4 (RTL8852C WL FW 0.27.57+): the firmware takes the
++		 * 3-byte TLV header with a version byte and the bare 8-byte
++		 * struct; the fver-prefixed v3 body is refused (H2C ret 3).
++		 */
+ 		tlv_v7 = (struct rtw89_btc_btf_tlv_v7 *)&btc->policy[len];
+ 		tlv_v7->len = sizeof(dm->tdma);
+ 		tlv_v7->ver = _btc_tdma_fver >= 0 ? (u8)_btc_tdma_fver : ver->fcxtdma;
+-- 
+Signed-off-by: Hamza Gouda <hraafat357@gmail.com>
