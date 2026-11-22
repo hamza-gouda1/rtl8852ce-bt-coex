@@ -31,6 +31,18 @@
 #                  sets the encoding of the window after it before Wi-Fi
 #                  comes back, so the reconnect cannot leave an accepted
 #                  policy running into a control window.
+#   assoc-pauto    Wi-Fi associated, A2DP coex policy forced to PAUTO_TD20B1
+#                  (1538: 20 ms Wi-Fi / up to 250 ms BT, with the null-frame
+#                  power-save handshake so the AP buffers during BT slots)
+#                  instead of the driver's choice; needs patch 0002's
+#                  rtw89_core.btc_policy_override. The driver picks the
+#                  handshake-less AUTO_TD20B1 (1282) whenever it rates Wi-Fi
+#                  idle, and with patch 0005 that policy runs: a campus AP
+#                  then deauthenticated the laptop every 8-9 s.
+#   assoc-pauto50  same, PAUTO_TD50B1 (1536: 50 ms Wi-Fi slot)
+#                  Other windows reset the override to -1 (driver's choice);
+#                  an off window sets the next window's value, as for the
+#                  encoding.
 # Plain "assoc" uses the loaded build's default encoding: refused on the
 # patch-0003 build, accepted (the fix) on the patch-0005 build.
 #
@@ -112,12 +124,15 @@ case $LASTDBG in
 esac
 
 for c in "$@"; do
-    case $c in off|assoc|assoc-ps|assoc-ignwl|assoc-ps-ignwl|assoc-fver4|assoc-tdma7|assoc-v3) ;;
+    case $c in off|assoc|assoc-ps|assoc-ignwl|assoc-ps-ignwl|assoc-fver4|assoc-tdma7|assoc-v3|assoc-pauto|assoc-pauto50) ;;
         *) echo "[FAIL] unknown condition '$c'" >&2; exit 2 ;; esac
 done
 
 NEED0003=$RPT
 for c in "$@"; do case $c in assoc-fver4|assoc-tdma7|assoc-v3) NEED0003=1 ;; esac; done
+for c in "$@"; do case $c in assoc-pauto*)
+    [ -w "$PARAMS/btc_policy_override" ] || { echo "[FAIL] assoc-pauto* needs rtw89_core.btc_policy_override (patch 0002)" >&2; exit 1; } ;;
+esac; done
 if [ "$NEED0003" = 1 ] && { [ ! -w "$PARAMS/btc_tdma_fver" ] || [ ! -w "$PARAMS/btc_tdma_fmt" ] || [ ! -w "$PARAMS/btc_rpt_wl_all" ]; }; then
     echo "[FAIL] -r / assoc-fver4 / assoc-tdma7 need the patch-0003 rtw89 build (btc_tdma_fver, btc_tdma_fmt, btc_rpt_wl_all)" >&2; exit 1
 fi
@@ -204,6 +219,19 @@ enc_for() {   # $1 condition -> "FMT FVER" for the TDMA TLV
     esac
 }
 
+pol_for() {   # $1 condition -> btc_policy_override value
+    case $1 in
+        *pauto50) echo 1536 ;;
+        *pauto)   echo 1538 ;;
+        *)        echo -1 ;;
+    esac
+}
+
+policy() {   # $1 override value; no-op without patch 0002
+    [ -w "$PARAMS/btc_policy_override" ] && echo "$1" > "$PARAMS/btc_policy_override"
+    [ -r "$PARAMS/btc_policy_override" ] && echo "policy $(cat "$PARAMS/btc_policy_override")"
+}
+
 MASK0=""
 if [ -w "$PARAMS/debug_mask" ] && [ -w "$PARAMS/btc_tdma_fmt" ]; then
     MASK0=$(cat "$PARAMS/debug_mask")
@@ -215,6 +243,7 @@ restore() {
     [ -n "${LOADPIDS:-}" ] && kill $LOADPIDS 2>/dev/null
     ignwl 0 >/dev/null 2>&1
     fver 0 -1 >/dev/null 2>&1
+    policy -1 >/dev/null 2>&1
     [ -n "$MASK0" ] && echo "$MASK0" > "$PARAMS/debug_mask"
     [ -w "$PARAMS/btc_rpt_wl_all" ] && echo N > "$PARAMS/btc_rpt_wl_all"
     nmcli radio wifi on >/dev/null 2>&1
@@ -241,6 +270,7 @@ apply() {   # $1 condition, $2 next condition; echoes a one-line state descripti
             # reconnect sends a policy, and an accepted one keeps running.
             # shellcheck disable=SC2046
             fver $(enc_for "${2:-}") >/dev/null
+            policy "$(pol_for "${2:-}")" >/dev/null
             nmcli radio wifi off
             ;;
         assoc*)
@@ -250,7 +280,7 @@ apply() {   # $1 condition, $2 next condition; echoes a one-line state descripti
             fi
             case $1 in *-ps*) set_ps on ;; *) set_ps off ;; esac
             # shellcheck disable=SC2046
-            F=$(fver $(enc_for "$1"))
+            F="$(fver $(enc_for "$1")) $(policy "$(pol_for "$1")")"
             case $1 in *ignwl) echo "ignwl 1: $(ignwl 1) $F" ;; *) echo "ignwl 0: $(ignwl 0) $F" ;; esac
             ;;
     esac
@@ -348,7 +378,7 @@ for c in "$@"; do
     fi
     # Link events during the capture (the reconnect before it is expected).
     LINKEV=$(journalctl -k --since "@$TC" --no-pager 2>/dev/null | grep -cE "$IFACE: (deauthenticated|disassociated|authentication with .* timed out|associated)")
-    tdma_of() { grep -h tdma_policy "$1" 2>/dev/null | sed -n 's/.*type:\([0-9]*\), rx_flow_ctrl:\([0-9]*\).*/type\1\/rxfl\2/p'; }
+    tdma_of() { grep -h tdma_policy "$1" 2>/dev/null | sed -n 's/.*type:\([0-9]*\), rx_flow_ctrl:\([0-9]*\).*policy_type:\([0-9]*\).*/type\1\/rxfl\2\/pol\3/p'; }
     TD="$(tdma_of "$WD/btc_before.txt") -> $(tdma_of "$WD/btc_after.txt")"
     printf "%s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | guard readbacks %s: %s | %s | %s | %s | %s\n" \
         "$W" "$c" "${PKTS:-?}" "$RATE" "$BPS" "${STALLS:-?}" "${STARV:-?}" "${P95:-?}" "${WORST:-?}" \
