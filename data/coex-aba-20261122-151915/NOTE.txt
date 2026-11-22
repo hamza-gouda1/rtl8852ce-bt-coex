@@ -4,6 +4,8 @@ CAMPUS AP, 5 GHz, NO LOAD, PATCH-0006 BUILD - NO CLIFF WITHOUT LOAD.
 otree-dbg-0006, WL FW 0.27.129.4, guard active, no load.
 Stock encoding (assoc-v3): 65.1 / 64.5 kB/s (100% / 99%), 0 / 1 stall,
 ping 0.8 / 0.9 ms. Patch build (assoc): 65.1 / 65.1 kB/s, 0 stalls, ping
-0.8 / 1.2 ms. 0 link events everywhere. On this 5 GHz AP the cliff needs
+0.8 / 1.2 ms. 0 link events everywhere. The last Wi-Fi-off window (09) also had
+one 68 ms stall (64.7 kB/s), so single stalls of this size occur with
+Wi-Fi off too and do not separate the conditions here. On this 5 GHz AP the cliff needs
 Wi-Fi traffic (compare 151544, same AP under a 25 Mbit/s load: stock 0%).
 Not a test of patch 0006's change (2.4 GHz idle branch).
