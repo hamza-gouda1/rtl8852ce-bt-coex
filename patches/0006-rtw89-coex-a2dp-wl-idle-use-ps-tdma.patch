@@ -1,0 +1,43 @@
+From: Hamza Gouda <hraafat357@gmail.com>
+Subject: [PATCH] rtw89: coex: use PS-TDMA for A2DP while Wi-Fi is idle
+
+With BT A2DP active and Wi-Fi rated idle, _action_bt_a2dp() picks
+BTC_CXP_AUTO_TD20B1: a 20 ms WL slot per up to 250 ms of BT, without
+the null-frame power-save handshake (rx flow control off). The AP is
+never told that the station is away, keeps transmitting into BT slots
+and gets no acknowledgement.
+
+On RTL8852C this only matters once the firmware accepts the policy
+(patch 0005; the stock driver's policies are all refused). On a campus
+AP (2.4 GHz ch 6, 2026-11-22) the laptop was then deauthenticated
+(reason 7, class 3 frame from a non-associated station) 8-9 s after
+every association, with and without traffic; the stock encoding on the
+same AP showed no deauthentication.
+
+Use BTC_CXP_PAUTO_TD50B1 instead: the same auto-slot TDMA with the
+null-frame handshake and a 50 ms WL slot. Forced through
+btc_policy_override on a phone hotspot (2.4 GHz ch 1), it delivered
+100% of the Wi-Fi-off A2DP rate in two loaded (25 Mbit/s UDP) and two
+idle windows, with no link drops. Not yet verified on the AP that
+deauthenticated the station.
+
+--- a/drivers/net/wireless/realtek/rtw89/coex.c
++++ b/drivers/net/wireless/realtek/rtw89/coex.c
+@@ -4983,7 +4983,16 @@
+ 			_set_policy(rtwdev, BTC_CXP_AUTO_TDW1B1, BTC_ACT_BT_A2DP);
+ 		break;
+ 	case BTC_WIDLE:  /* wl-idle + bt-A2DP */
+-		_set_policy(rtwdev, BTC_CXP_AUTO_TD20B1, BTC_ACT_BT_A2DP);
++		/*
++		 * Use the PS-TDMA variant: with plain TDMA the AP is never told
++		 * that the station is away for up to BTC_B1_MAX ms per cycle, and
++		 * an AP that sees its frames go unacknowledged drops the station
++		 * (seen as deauth reason 7 every 8-9 s on RTL8852C once the
++		 * firmware accepts the policy). The null-frame handshake makes
++		 * the AP buffer during BT slots; the 50 ms WL slot keeps
++		 * beacons and keep-alives answered.
++		 */
++		_set_policy(rtwdev, BTC_CXP_PAUTO_TD50B1, BTC_ACT_BT_A2DP);
+ 		break;
+ 	}
+ }
