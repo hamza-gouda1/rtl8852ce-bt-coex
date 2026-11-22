@@ -16,9 +16,13 @@ coexistence policy command the stock `rtw89` sends for RTL8852C (done-ack
 return code 3, 35 of 35 on two firmware versions), so time-division (TDMA)
 never runs and Bluetooth gets no protected air time. Patch 0005 sends the one
 encoding the firmware accepts, and the firmware then runs the commanded
-PS-TDMA. On a phone hotspot with a mild cliff it restored A2DP delivery to
-the Wi-Fi-off level (stock driver 68% and 90%, patch 0005 100% and 100%).
-Whether it cures the severe cliff on a hostile AP is **not yet measured**. See [ROOT-CAUSE.md](docs/ROOT-CAUSE.md) and
+TDMA. With TDMA running, the driver's policy for A2DP while Wi-Fi is idle
+(no power-save handshake) got the laptop dropped by a campus AP every 8-9 s;
+patch 0006 uses the power-save variant. Under a 25 Mbit/s Wi-Fi load, where
+the stock driver delivered 0-27% of the Wi-Fi-off A2DP rate on three APs
+(2.4 **and** 5 GHz), patch 0005 delivered 100% on 5 GHz and the power-save
+policies 98-100% on 2.4 GHz, with the link up. Patch 0006 itself, and the
+AP that dropped the laptop, are **not yet verified**. See [ROOT-CAUSE.md](docs/ROOT-CAUSE.md) and
 [the measurements](docs/MEASUREMENTS.md#why-time-division-never-ran-2026-11-22).
 The earlier "BT coex version 0" and empty-AFH-report findings were a driver
 report-parsing artifact (fixed by patch 0003).
@@ -159,7 +163,7 @@ which other hardware and firmware combinations exhibit the same behavior.
 
 | Path | Contents |
 |---|---|
-| `patches/` | Patches for the vanilla `rtw89` driver (7.0.13), applied in order: **0001** enables the coexistence debugfs telemetry on kernels without `CONFIG_CFG80211_DEBUGFS` (liquorix et al.); **0002** adds coex-policy tuning knobs (`btc_policy_override`, `btc_w1_dur_ms`); **0003** keeps parsing firmware reports after a length-mismatched one (fixes the "BT coex v0" artifact) and adds TDMA diagnostic knobs (`btc_rpt_wl_all`, `btc_tdma_fmt`, `btc_tdma_fver`, `btc_policy_no_slot`); **0004** removes the debugfs dir on unload (without it, any reload leaves a dir whose reads oops the kernel); **0005** sends the RTL8852C TDMA policy in the encoding the firmware accepts |
+| `patches/` | Patches for the vanilla `rtw89` driver (7.0.13), applied in order: **0001** enables the coexistence debugfs telemetry on kernels without `CONFIG_CFG80211_DEBUGFS` (liquorix et al.); **0002** adds coex-policy tuning knobs (`btc_policy_override`, `btc_w1_dur_ms`); **0003** keeps parsing firmware reports after a length-mismatched one (fixes the "BT coex v0" artifact) and adds TDMA diagnostic knobs (`btc_rpt_wl_all`, `btc_tdma_fmt`, `btc_tdma_fver`, `btc_policy_no_slot`); **0004** removes the debugfs dir on unload (without it, any reload leaves a dir whose reads oops the kernel); **0005** sends the RTL8852C TDMA policy in the encoding the firmware accepts; **0006** uses PS-TDMA (`PAUTO_TD50B1`) for A2DP while Wi-Fi is idle, so the AP is told when the station is away |
 | `scripts/coex-aba.sh` · `scripts/btc-h2c-ack-probe.sh` · `scripts/wifi-fw-override.sh` | A/B/A harness for the association cliff (ACL metric + btc_info + firmware done-acks per window; `-l down\|udp` loads Wi-Fi during associated windows); the firmware's accept/refuse codes for the coex policy command per TDMA encoding; run an upstream `rtw8852c_fw-2.bin` from `/lib/firmware/updates/` without touching the distro package |
 | `scripts/bt-afh-guard` + `scripts/hci-cmd.py` + `systemd/` | **The workaround (v1.1).** A hardened daemon that keeps the BT controller's AFH map in sync with the live Wi-Fi channel and width: every send is verified against the controller's Command Complete status, the live hop map is read back per link (`--status`), and a 30 s hold-down rides out Wi-Fi flaps. `hci-cmd.py` is a dependency-free verified HCI sender; `install.sh` warns on version drift |
 | `tests/` | Dependency-free test suite for the mask logic, the verified sender (replaying recorded controller output) and the hold-down state machine, run in CI |
@@ -189,9 +193,9 @@ wget "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-${KVER}.tar.xz"
 tar -xf "linux-${KVER}.tar.xz"
 cd "linux-${KVER}"
 
-# Apply the patches — from the KERNEL ROOT
-patch -p1 < /path/to/rtl8852ce-bt-coex/patches/0001-*.patch
-patch -p1 < /path/to/rtl8852ce-bt-coex/patches/0002-*.patch
+# Apply the patches in order — from the KERNEL ROOT
+# (0001-0002 alone give the telemetry; the fix needs 0001-0006)
+for p in /path/to/rtl8852ce-bt-coex/patches/000[1-6]-*.patch; do patch -p1 < "$p"; done
 
 # Build out-of-tree with debugfs + debug enabled
 cd drivers/net/wireless/realtek/rtw89
@@ -330,10 +334,12 @@ RTL8852C family.
 - [x] **10-minute capture with the guard active** (2026-11-21): 1,099 stalls > 50 ms / 204.9 s starvation **with verified zero-overlap live maps** — overlap was not the bottleneck that night; the 488 comparison is confounded and no guard-vs-no-guard conclusion can be drawn (see [MEASUREMENTS.md](docs/MEASUREMENTS.md))
 - [x] **Root cause of the missing time-division** (2026-11-22): the WL firmware refuses every stock `SET_CX_POLICY` (ret 3, 35/35 on fw 0.27.125.0 and 0.27.129.4); patch 0005's encoding is accepted and the firmware runs the commanded PS-TDMA
 - [x] **Patch 0005 against a mild cliff** (phone hotspot, 2026-11-22): delivery 68%/90% stock → 100%/100% with 0005; ping 9-10 ms → 31-72 ms
-- [ ] **Measure patch 0005 against the severe cliff** on a hostile AP: `coex-aba.sh -r off assoc-v3 off assoc off assoc-v3 off assoc off`; until one is reachable, add `-l down` or `-l udp` to load Wi-Fi on your own AP (a stand-in, not proof)
-- [ ] Slot-table TLV: most remaining policy commands are still refused with 0005; log their lengths and find the accepted encoding; measure Wi-Fi throughput under PS-TDMA
+- [x] **The severe cliff under load** (2026-11-22, `coex-aba.sh -l udp -L 25`): stock 0-27% on three APs including 5 GHz; patch 0005 100% on 5 GHz; PS-TDMA 98-100% on 2.4 GHz with the link up
+- [x] **Idle-policy link loss found** (2026-11-22): with 0005, `AUTO_TD20B1` (no power-save handshake) got the laptop deauthenticated every 8-9 s on a campus AP; patch 0006 switches to `PAUTO_TD50B1`
+- [ ] **Verify the 0006 build on a strict 2.4 GHz AP**, with and without load: `coex-aba.sh -r [-l udp -L 25] off assoc-v3 off assoc off assoc-v3 off assoc off`, needing 0 link events in the `assoc` windows
+- [ ] Slot-table TLV: most remaining policy commands are still refused with 0005; log their lengths and find the accepted encoding; measure Wi-Fi capacity (not just a 25 Mbit/s load) under PS-TDMA
 - [ ] Run the 3-condition Wi-Fi health protocol and the AFH positive control on hardware
-- [ ] Upstream submission to linux-wireless (patches 0003's parser fix, 0005) once the cliff measurement is in
+- [ ] Upstream submission to linux-wireless (patch 0003's parser fix, 0005, 0006) once 0006 is verified on a strict AP
 
 ## Contributing
 

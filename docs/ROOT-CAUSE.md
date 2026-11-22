@@ -4,16 +4,21 @@
 Wi-Fi firmware refuses every coexistence policy command the stock rtw89
 sends for RTL8852C, so time-division (TDMA) never runs. Patch 0005 sends the
 one encoding the firmware accepts, and the firmware then runs the commanded
-TDMA. On a phone hotspot with a mild cliff it restored A2DP delivery to the
-Wi-Fi-off level (stock 68% and 90%, patch 0005 100% and 100%, A/B/A with the
-firmware state read back). Whether it cures the severe cliff on the hostile
-AP is **not yet measured**. Evidence: [MEASUREMENTS.md](MEASUREMENTS.md#why-time-division-never-ran-2026-11-22).
+TDMA. That exposes a second fault: for A2DP with Wi-Fi idle the driver picks
+TDMA without the power-save handshake, and a campus AP then dropped the
+laptop every 8-9 s. Patch 0006 picks the PS-TDMA variant. Under a 25 Mbit/s
+load, where the stock driver delivered 0-27% of the Wi-Fi-off A2DP rate
+(three APs, 2.4 and 5 GHz), patch 0005 delivered 100% on 5 GHz and the
+PS-TDMA policies 98-100% on 2.4 GHz, with the link up. Patch 0006 as a
+build, and on the AP that dropped the station, is **not yet verified**.
+Evidence: [MEASUREMENTS.md](MEASUREMENTS.md#why-time-division-never-ran-2026-11-22).
 
 ## Hardware topology
 
 The RTL8852CE is a combo card: Wi-Fi on PCIe (`rtw89_8852ce`), Bluetooth on USB
 (`btusb`, Realtek BT core, Foxconn 0489:e122 on ASUS TUF). Both halves share one
-antenna pair and the 2.4 GHz band. Coordination happens over an inter-firmware
+antenna pair (btc_info: `type:shared`), so coexistence matters on 5 GHz
+too: the stock driver starved A2DP there as well. Coordination happens over an inter-firmware
 mailbox: the Wi-Fi firmware's coexistence driver (BTC) exchanges H2C/C2H
 messages with the BT firmware, negotiates time-division (TDMA) policies, and —
 critically — tells the BT side which channels to avoid (AFH).
@@ -44,13 +49,24 @@ mailbox statistics, AFH maps.
    version byte of 4 and the bare 8-byte struct (two independent sweeps; the
    firmware report then follows the commanded policy field by field). Patch
    0005 makes that the driver default.
-4. **Measured effect so far:** on the phone hotspot, stock 44.5 and
-   58.8 kB/s delivered vs 65.1 kB/s with Wi-Fi off; patch 0005 65.1 and
-   65.0 kB/s, at a ping cost of 31-72 ms vs 9-10 ms.
-5. **Not yet shown:** that running TDMA restores A2DP on the hostile AP where
-   the severe cliff was measured, and whether the slot-table TLV also needs
-   a new encoding (policy commands that most likely carry it are still
-   refused with patch 0005).
+4. **Once TDMA runs, the idle policy drops the link.** For A2DP with
+   Wi-Fi rated idle, rtw89 picks `AUTO_TD20B1`: 20 ms of Wi-Fi per up to
+   250 ms of BT without the null-frame power-save handshake, so the AP is
+   never told the station is away. On a campus 2.4 GHz AP the station was
+   deauthenticated (reason 7) 8-9 s after every association with patch
+   0005, and never with the stock encoding. The stock driver hides this
+   bug only because the firmware refuses the policy. Patch 0006 uses
+   `PAUTO_TD50B1`, the same slot scheme with the handshake.
+5. **Measured effect, under a 25 Mbit/s Wi-Fi load:** stock 0-27% of the
+   Wi-Fi-off A2DP rate (7 windows, three APs, 2.4 and 5 GHz). Patch 0005 on
+   5 GHz: 100% in both windows, load carried, no link events. PS-TDMA on
+   2.4 GHz (hotspot, policy forced at runtime): 98-100% in 5 windows, load
+   carried, ping 60-101 ms, no link events. Without load, a phone hotspot
+   gave stock 68% / 90% and patch 0005 100% / 100%.
+6. **Not yet shown:** patch 0006 as a build and on the AP that dropped the
+   station; the original hostile AP itself; whether the slot-table TLV also
+   needs a new encoding (policy commands that most likely carry it are
+   still refused).
 
 ## Earlier observations, superseded
 

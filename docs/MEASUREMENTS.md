@@ -324,35 +324,106 @@ deficit. Reading:
   It does not show the effect on the hostile AP of the association-cliff
   measurement (21-23 pkt/s, 63% starvation).
 
+### Under Wi-Fi load: campus AP and hotspot (22 Nov afternoon)
+
+`coex-aba.sh -l udp -L 25` keeps a 25 Mbit/s UDP stream to the gateway's
+discard port running through every associated capture (Wi-Fi transmit;
+the summary records the load actually carried), and its last column counts
+link events (deauthentication, disassociation, auth timeout,
+reassociation) during the capture. A window with link events is not a
+valid "associated" condition, whatever its audio score. Build
+otree-dbg-0005, WL FW 0.27.129.4, guard active in every run. Delivered
+audio is compared with the run's own Wi-Fi-off windows (65.1 kB/s).
+
+**Stock encoding under load: the severe cliff reproduces.**
+
+| Run | AP | Stock windows (delivered, vs Wi-Fi off) | BT starved per 15 s | Link events |
+|---|---|---|---|---:|
+| 13:35 | campus, 2.4 GHz ch 6 | 10.4 kB/s (16%), 5.4 kB/s (8%) | 10.2 s, 10.4 s | 0 |
+| 13:41 | campus, 2.4 GHz ch 6 | 5.1 kB/s (8%), 6.6 kB/s (10%) | 9.3 s, 9.8 s | 0 |
+| 14:40 | campus, **5 GHz** ch 36 | 0 packets (0%), 4.8 kB/s (7%) | no packets at all, 11.9 s | 0 |
+| 14:51 | hotspot, 2.4 GHz ch 1 | 17.4 kB/s (27%) | 9.0 s | 0 |
+
+The load was carried in full (3.1-3.3 MB/s) in every stock window. The
+cliff is as deep as the hostile-AP measurement (21-23 pkt/s), and it is
+**not 2.4-GHz-only**: on 5 GHz the stock driver lost the A2DP stream
+almost entirely. Without load the same campus 2.4 GHz AP gave only a mild
+cliff (87% / 96%, run 12:51).
+
+**Patch 0005 alone, 2.4 GHz campus AP: the link dies.** In three of four
+patch-0005 windows the AP deauthenticated the laptop (reason 7, class 3
+frame from a non-associated station) 8-9 s after each association; in
+the fourth the laptop could not re-associate within 40 s. Audio scored
+100% only because Wi-Fi carried nothing (load 0 kB/s, ping 100% loss).
+The deauthentications continued every 8-9 s after the run with no load at
+all. The firmware was running the driver's choice for A2DP with Wi-Fi
+rated idle, `AUTO_TD20B1` (policy 1282): a 20 ms Wi-Fi slot per up to
+250 ms of BT, `rx_flow_ctrl 0`, i.e. TDMA **without** the null-frame
+power-save handshake, so the AP is never told the station is away. The
+stock encoding on the same AP never ran TDMA (refused) and saw no
+deauthentication. One patch-0005 window of the unloaded 12:51 run was
+lost the same way.
+
+**Patch 0005 on 5 GHz under load: passes** (run 14:40). Both windows
+65.1 kB/s (100%), 0 stalls > 50 ms, 0 s starvation, load 3293 / 3287 kB/s,
+ping 11 / 1.2 ms, 0 link events. The driver runs action `WL_5G` with
+policy `OFF_EQ0` (TDMA off, equal-priority tables), which the firmware
+accepts with 0005 and refuses without it.
+
+**PS-TDMA policies on 2.4 GHz under load: pass** (run 14:51, hotspot,
+forced through patch 0002's `btc_policy_override`):
+
+| Window | Policy (readback) | Delivered | Stalls > 50 ms | Load carried | Ping avg | Link events |
+|---|---|---:|---:|---:|---:|---:|
+| stock encoding | refused, type 0 | 17.4 kB/s (27%) | 37 | 3277 kB/s | 21 ms | 0 |
+| PAUTO_TD20B1 | 1538, rxfl 1 | 64.4 kB/s (99%) | 1 | 2635 kB/s | 101 ms | 0 |
+| PAUTO_TD50B1 | 1536, rxfl 1 | 65.1 kB/s (100%) | 0 | 3204 kB/s | 70 ms | 0 |
+| driver's choice | PAUTO_TDW1B1 1539, rxfl 1 | 65.1 kB/s (100%) | 0 | 3291 kB/s | 61 ms | 0 |
+| PAUTO_TD20B1 | 1538, rxfl 1 | 63.9 kB/s (98%) | 2 | 3338 kB/s | 60 ms | 0 |
+| PAUTO_TD50B1 | 1536, rxfl 1 | 65.1 kB/s (100%) | 0 | 3280 kB/s | 76 ms | 0 |
+
+Under load the driver itself rates Wi-Fi busy and picks the PS variant
+`PAUTO_TDW1B1`, which passes. The failure above is the **idle** branch.
+Without load on the same hotspot (run 14:57) the driver's idle choice
+(`AUTO_TD20B1`) and forced `PAUTO_TD50B1` both delivered 100% with 0
+link events, ping 11-30 ms and 31-51 ms: the hotspot tolerates the
+handshake-less policy, so it cannot reproduce the campus
+deauthentication.
+
+**Patch 0006** makes the idle branch use `PAUTO_TD50B1`, the variant
+with 0 stalls and the full load in both loaded windows. It is built but
+**not yet verified as a build**: every PS-TDMA number above comes from
+the 0005 build with the policy forced at runtime.
+
 ### Not yet measured
 
-- **The hostile-AP cliff with TDMA running.** The channel-4 AP was not
-  reachable after the fix was found. The A/B above shows the effect only
-  where the cliff is mild. An earlier hotspot run (22 Nov 02:16) is not
-  used: its baseline had no cliff and one control window is contaminated
-  (see that run's `NOTE.txt`). The test on an AP like Beanos is
-  `coex-aba.sh -r off assoc-v3 off assoc off assoc-v3 off assoc off` on the
-  0005 build. Without such an AP, `-l down` (4 parallel downloads, Wi-Fi
-  receive) or `-l udp` (UDP flood to the gateway, Wi-Fi transmit, no
-  mobile data) loads every associated window and records the load's kB/s.
-  This is a stand-in, not the same condition: an AP of our own under load
-  is not a busy channel with other people's traffic and retries. A pass
-  under load would narrow the question; only a run on a hostile AP closes
-  it. The load column also gives the first Wi-Fi throughput figure under
-  PS-TDMA.
-- **The slot table.** Every accepted command was TDMA-only (11 bytes). In
-  the 02:36 run the patch-0005 windows still logged 32 refused policy
-  commands each, next to 3 and 5 accepted ones (stock windows: 35 and 36,
-  all refused). Command lengths were not logged in that run; since every
-  TDMA-only command was accepted, the refused ones are most likely
-  slot-table updates in the v1 encoding, which would mean the firmware runs
-  TDMA with its own slot tables. Not verified (`fcxslots[0/1]`: no SLOT
-  report has arrived). Next step: `btc-h2c-ack-probe.sh -d 15 0:-1:N` on
-  the 0005 build, which logs the lengths.
-- **Wi-Fi throughput under PS-TDMA.** Only ping latency is measured so far
-  (above); no throughput test has been run.
+- **Patch 0006 on the AP that deauthenticated the station.** The campus
+  2.4 GHz BSSID was out of range after the policy result; the hotspot
+  cannot show the failure. Test on a strict 2.4 GHz AP, with and without
+  load, after installing the 0006 build:
+  `coex-aba.sh -r -l udp -L 25 off assoc-v3 off assoc off assoc-v3 off assoc off`
+  and the same without `-l udp -L 25`. A pass needs 0 link events in the
+  `assoc` windows.
+- **Connecting while A2DP plays.** While associating the driver uses
+  `AUTO_TDW1B1` (no handshake; there is no association to signal yet).
+  One patch-0005 reconnect on the campus AP failed for 40 s; the stock
+  build also timed out its first authentication on every reconnect there,
+  so the AP is slow to authenticate anyway. Not separated.
+- **The original hostile AP (Beanos).** The load runs reproduce a cliff as
+  deep as it, on three APs, but not that AP itself.
+- **The slot table.** Every accepted command was TDMA-only (11 bytes);
+  about 28-32 policy commands per patch-0005 window are still refused,
+  most likely slot-table updates in the v1 encoding, so the firmware
+  probably runs TDMA with its own slot tables. Not verified. Next step:
+  `btc-h2c-ack-probe.sh -d 15 0:-1:N` on the 0005 build, which logs the
+  lengths.
+- **Wi-Fi capacity under PS-TDMA.** A 25 Mbit/s transmit load was carried
+  (2.6-3.3 MB/s) with ping 60-101 ms; the maximum throughput and receive
+  direction were not measured (large downloads were blocked on campus).
 - **Other firmware.** The accepted encoding is verified on 0.27.129.4
   only; 0.27.125.0 was tested only with the v3 body (refused).
+- **Window length.** Every window is 15 s; no long capture has been made
+  with 0005 or 0006.
 
 ## Interpretation
 

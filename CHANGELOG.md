@@ -11,8 +11,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   0.27.125.0, 18/18 on 0.27.129.4); only the v7 TLV header with version 4
   is accepted. The earlier "BT coex v0" finding was a report-parser
   artifact. On a phone hotspot (mild cliff) patch 0005 restored A2DP
-  delivery from 68%/90% to 100%/100% of the Wi-Fi-off level; the severe
-  hostile-AP cliff is not yet measured.
+  delivery from 68%/90% to 100%/100% of the Wi-Fi-off level.
+- Under a 25 Mbit/s Wi-Fi load the stock driver delivers 0-27% of the
+  Wi-Fi-off A2DP rate on three APs, 5 GHz included: the cliff is not
+  2.4-GHz-only. Patch 0005 delivers 100% on 5 GHz under the same load.
+- With patch 0005, the A2DP policy for idle Wi-Fi (`AUTO_TD20B1`, TDMA
+  without the null-frame power-save handshake) got the station
+  deauthenticated every 8-9 s by a campus AP. The PS-TDMA variants
+  delivered 98-100% on 2.4 GHz under load with the link up.
 
 ### Added
 - `patches/0003`: keep parsing firmware reports after a length-mismatched
@@ -20,10 +26,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `btc_tdma_fver`, `btc_policy_no_slot`); `patches/Makefile` now builds
   with `CONFIG_RTW89_DEBUGMSG`.
 - `patches/0005`: send the RTL8852C TDMA policy in the accepted encoding.
+- `patches/0006`: use `PAUTO_TD50B1` for A2DP while Wi-Fi is idle (built;
+  not yet verified as a build on the AP that dropped the station).
 - `scripts/coex-aba.sh`: A/B/A harness for the association cliff, with
   btc_info, ping, guard journal and firmware done-acks per window;
   `-l down|udp` loads Wi-Fi (parallel downloads or a UDP flood to the
-  gateway) during associated windows and records the load's kB/s.
+  gateway) during associated windows and records the load's kB/s; `-L`
+  caps the udp load; the last column counts link events per capture;
+  `assoc-pauto` / `assoc-pauto50` force the PS-TDMA policies.
 - `scripts/btc-h2c-ack-probe.sh`: firmware accept/refuse codes for the
   coex policy command per TDMA encoding.
 - `scripts/wifi-fw-override.sh`: run an upstream `rtw8852c_fw-2.bin` from
