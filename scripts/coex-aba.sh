@@ -194,7 +194,7 @@ echo "[*] vendor mailbox probe 0xfc8f [1b 01 00]: $PROBE"
     echo "# coex-aba $STAMP  iface=$IFACE ssid=$SSID0 ps0=$PS0 dur=${DUR}s settle=${SETTLE}s"
     echo "# kernel $(uname -r); rtw89_core $(cat /sys/module/rtw89_core/version 2>/dev/null); reports(-r)=$RPT; vendor probe: $PROBE"
     iw dev "$IFACE" info | sed 's/^/# /'
-    echo "# window | condition | packets | rate/s | stalls>50ms | starvation s | p95 | worst | ping loss/avg | ps | state | guard | SET_CX_POLICY acks | fw TDMA before -> after"
+    echo "# window | condition | packets | rate/s | kB/s | stalls>50ms | starvation s | p95 | worst | ping loss/avg | ps | state | guard | SET_CX_POLICY acks | fw TDMA before -> after"
 } > "$SUMMARY"
 
 GW=$(ip -4 route show default dev "$IFACE" 2>/dev/null | awk '{ print $3; exit }')
@@ -235,6 +235,12 @@ for c in "$@"; do
     LINE=$(bash scripts/analyze-stalls.sh "$WD/acl.txt" 2>&1)
     PKTS=$(echo "$LINE" | sed -n 's/.*TX ACL packets \([0-9]*\).*/\1/p')
     RATE=$(awk -v p="${PKTS:-0}" -v d="$DUR" 'BEGIN { printf "%.1f", p / d }')
+    # Delivered audio bytes/s on the busiest handle: packets/s alone misleads
+    # when the encoder changes its packet size while the sink falls behind.
+    BPS=$(tail -n +2 "$WD/acl.txt" 2>/dev/null | awk -v d="$DUR" '
+        { c[$2]++; b[$2] += $3 }
+        END { m = 0; for (h in c) if (c[h] > m) { m = c[h]; best = h }
+              printf "%.1f", (m ? b[best] : 0) / d / 1000 }')
     STALLS=$(echo "$LINE" | sed -n 's/.*stalls > 50 ms: \([0-9]*\).*/\1/p')
     STARV=$(echo "$LINE" | sed -n 's/.*starvation: \([0-9.]*\) s.*/\1/p')
     P95=$(echo "$LINE" | sed -n 's/.*p95 \([^|]*\) |.*/\1/p')
@@ -251,8 +257,8 @@ for c in "$@"; do
     fi
     tdma_of() { grep -h tdma_policy "$1" 2>/dev/null | sed -n 's/.*type:\([0-9]*\), rx_flow_ctrl:\([0-9]*\).*/type\1\/rxfl\2/p'; }
     TD="$(tdma_of "$WD/btc_before.txt") -> $(tdma_of "$WD/btc_after.txt")"
-    printf "%s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | guard readbacks %s: %s | %s | %s\n" \
-        "$W" "$c" "${PKTS:-?}" "$RATE" "${STALLS:-?}" "${STARV:-?}" "${P95:-?}" "${WORST:-?}" \
+    printf "%s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | guard readbacks %s: %s | %s | %s\n" \
+        "$W" "$c" "${PKTS:-?}" "$RATE" "$BPS" "${STALLS:-?}" "${STARV:-?}" "${P95:-?}" "${WORST:-?}" \
         "$PING" "${PS:-?}" "${STATE:-}" "$GUARD" "${OVL:-none}" "$ACKS" "$TD" | tee -a "$SUMMARY"
 done
 
