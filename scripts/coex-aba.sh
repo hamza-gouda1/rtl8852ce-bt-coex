@@ -48,10 +48,19 @@
 # while associated), the guard journal for the window, and the ACL capture.
 #
 # Usage (music must already be playing to the earbuds):
-#   sudo bash scripts/coex-aba.sh [-r] [-d SECONDS] [-s SETTLE] [-i IFACE] COND...
+#   sudo bash scripts/coex-aba.sh [-r] [-l MODE] [-d SECONDS] [-s SETTLE] [-i IFACE] COND...
 #   -r  request the firmware's TDMA + CYCLE reports for the whole run
 #       (patch-0003 parameter rtw89_core.btc_rpt_wl_all), so each btc_info
 #       snapshot shows the TDMA state the firmware is actually running
+#   -l  load Wi-Fi during every associated window (a stand-in for a busy AP;
+#       off windows stay unloaded). The load starts 2 s before the capture
+#       and its throughput over the capture is recorded per window.
+#       down  4 parallel HTTP downloads to /dev/null (Wi-Fi receive). URL from
+#             $COEX_LOAD_URL, default Cloudflare's speed-test endpoint. On a
+#             phone hotspot this uses mobile data, roughly link rate x DUR
+#             per associated window (e.g. 50 Mbit/s x 15 s = ~95 MB).
+#       udp   a UDP flood to the gateway's discard port (Wi-Fi transmit).
+#             Local only: it never leaves the AP, so no mobile data.
 #   default sequence: off assoc assoc-ps assoc assoc-ignwl assoc off
 # On exit (normal, error or Ctrl-C) it restores: ignore-WLAN-act 0, the
 # original power-save setting, and the Wi-Fi radio on.
@@ -62,15 +71,19 @@ SETTLE=5
 IFACE=""
 HCI=hci0
 RPT=0
-while getopts "rd:s:i:" o; do
+LOAD=none
+while getopts "rl:d:s:i:" o; do
     case $o in
         r) RPT=1 ;;
+        l) LOAD=$OPTARG ;;
         d) DUR=$OPTARG ;;
         s) SETTLE=$OPTARG ;;
         i) IFACE=$OPTARG ;;
-        *) echo "usage: $0 [-r] [-d SECONDS] [-s SETTLE] [-i IFACE] COND..." >&2; exit 2 ;;
+        *) echo "usage: $0 [-r] [-l down|udp] [-d SECONDS] [-s SETTLE] [-i IFACE] COND..." >&2; exit 2 ;;
     esac
 done
+case $LOAD in none|down|udp) ;; *) echo "[FAIL] -l takes down or udp" >&2; exit 2 ;; esac
+LOAD_URL=${COEX_LOAD_URL:-https://speed.cloudflare.com/__down?bytes=2000000000}
 shift $((OPTIND - 1))
 [ $# -gt 0 ] || set -- off assoc assoc-ps assoc assoc-ignwl assoc off
 
@@ -106,6 +119,44 @@ SSID0=$(iw dev "$IFACE" link | awk -F': ' '/SSID/ { print $2 }')
 PS0=$(iw dev "$IFACE" get power_save | awk '{ print $3 }')
 [ -n "$SSID0" ] || { echo "[FAIL] $IFACE is not associated; associate to the test AP first" >&2; exit 1; }
 
+GW=$(ip -4 route show default dev "$IFACE" 2>/dev/null | awk '{ print $3; exit }')
+[ "$LOAD" = udp ] && [ -z "$GW" ] && { echo "[FAIL] -l udp needs an IPv4 default gateway on $IFACE" >&2; exit 1; }
+
+# Run the download as the invoking user, not root.
+as_user() { if [ -n "${SUDO_USER:-}" ]; then sudo -u "$SUDO_USER" "$@"; else "$@"; fi; }
+
+if [ "$LOAD" = down ]; then
+    GOT=$(as_user curl -s -o /dev/null -w '%{size_download}' --max-time 3 "$LOAD_URL")
+    [ "${GOT%.*}" -gt 100000 ] 2>/dev/null || { echo "[FAIL] -l down: $LOAD_URL gave ${GOT:-0} bytes in 3 s; set COEX_LOAD_URL to a large file" >&2; exit 1; }
+    NA=0; for c in "$@"; do case $c in assoc*) NA=$((NA + 1)) ;; esac; done
+    echo "[*] -l down: probe fetched $((GOT / 1000)) kB in 3 s; $NA loaded windows will download about $((GOT * (DUR + 2) * NA / 3 / 1000000)) MB (mobile data on a hotspot)"
+fi
+
+load_start() {   # starts the load in the background; prints the PIDs
+    case $LOAD in
+        down)
+            for _ in 1 2 3 4; do
+                as_user curl -s -o /dev/null --max-time $((DUR + 4)) "$LOAD_URL" &
+                echo $!
+            done ;;
+        udp)
+            python3 -I -c '
+import socket, sys, time
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+s.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, sys.argv[3].encode())
+buf, end = bytes(1400), time.monotonic() + float(sys.argv[2])
+while time.monotonic() < end:
+    try: s.sendto(buf, (sys.argv[1], 9))
+    except OSError: time.sleep(0.001)
+' "$GW" $((DUR + 4)) "$IFACE" &
+            echo $! ;;
+    esac
+}
+
+ifbytes() {   # rx or tx byte counter of the Wi-Fi interface
+    cat "/sys/class/net/$IFACE/statistics/$1_bytes" 2>/dev/null || echo 0
+}
+
 STAMP=$(date +%Y%m%d-%H%M%S)
 OUT="data/coex-aba-$STAMP"
 mkdir -p "$OUT" || exit 1
@@ -139,6 +190,8 @@ fi
 
 restore() {
     echo "[*] restoring: ignore-WLAN-act 0, power_save $PS0, Wi-Fi radio on, TDMA fver default, reports off"
+    # shellcheck disable=SC2086
+    [ -n "${LOADPIDS:-}" ] && kill $LOADPIDS 2>/dev/null
     ignwl 0 >/dev/null 2>&1
     fver 0 -1 >/dev/null 2>&1
     [ -n "$MASK0" ] && echo "$MASK0" > "$PARAMS/debug_mask"
@@ -192,12 +245,12 @@ PROBE=$(ignwl 0)
 echo "[*] vendor mailbox probe 0xfc8f [1b 01 00]: $PROBE"
 {
     echo "# coex-aba $STAMP  iface=$IFACE ssid=$SSID0 ps0=$PS0 dur=${DUR}s settle=${SETTLE}s"
-    echo "# kernel $(uname -r); rtw89_core $(cat /sys/module/rtw89_core/version 2>/dev/null); reports(-r)=$RPT; vendor probe: $PROBE"
+    echo "# kernel $(uname -r); rtw89_core $(cat /sys/module/rtw89_core/version 2>/dev/null); reports(-r)=$RPT; load(-l)=$LOAD; vendor probe: $PROBE"
+    [ "$LOAD" = down ] && echo "# load URL: $LOAD_URL"
     iw dev "$IFACE" info | sed 's/^/# /'
-    echo "# window | condition | packets | rate/s | kB/s | stalls>50ms | starvation s | p95 | worst | ping loss/avg | ps | state | guard | SET_CX_POLICY acks | fw TDMA before -> after"
+    echo "# window | condition | packets | rate/s | kB/s | stalls>50ms | starvation s | p95 | worst | ping loss/avg | ps | state | guard | SET_CX_POLICY acks | fw TDMA before -> after | Wi-Fi load kB/s"
 } > "$SUMMARY"
 
-GW=$(ip -4 route show default dev "$IFACE" 2>/dev/null | awk '{ print $3; exit }')
 n=0
 CONDS=("$@")
 for c in "$@"; do
@@ -222,12 +275,28 @@ for c in "$@"; do
     # shows it set while Wi-Fi is on (coex.c, _update_bt_info: igno_wl ->
     # _set_bt_ignore_wlan_act(false)), so re-assert it every 0.25 s during
     # an ignwl window and log every verified status.
+    LOADPIDS=""
+    LDIR=""
+    if [ "$c" != off ] && [ "$LOAD" != none ]; then
+        LOADPIDS=$(load_start)
+        case $LOAD in down) LDIR=rx ;; udp) LDIR=tx ;; esac
+        sleep 2
+    fi
+    LB0=$( [ -n "$LDIR" ] && ifbytes "$LDIR" )
     REPID=""
     case $c in *ignwl)
         ( while :; do echo "$(date +%s.%N) $(ignwl 1)"; sleep 0.25; done ) > "$WD/ignwl-sends.txt" 2>&1 &
         REPID=$! ;;
     esac
     python3 scripts/hci-acl-capture.py "$DUR" "$WD/acl.txt" --hci "$HCI" > "$WD/capture.log" 2>&1
+    LKBS="-"
+    if [ -n "$LDIR" ]; then
+        LKBS="$LOAD $LDIR $(awk -v a="$LB0" -v b="$(ifbytes "$LDIR")" -v d="$DUR" 'BEGIN { printf "%.0f", (b - a) / d / 1000 }')"
+        # shellcheck disable=SC2086
+        kill $LOADPIDS 2>/dev/null
+        # shellcheck disable=SC2086
+        wait $LOADPIDS 2>/dev/null
+    fi
     [ -n "$REPID" ] && { kill "$REPID" 2>/dev/null; wait "$REPID" 2>/dev/null; }
     [ -n "$PINGPID" ] && wait "$PINGPID"
     [ -r "$BTC" ] && cat "$BTC" > "$WD/btc_after.txt" 2>/dev/null
@@ -257,9 +326,9 @@ for c in "$@"; do
     fi
     tdma_of() { grep -h tdma_policy "$1" 2>/dev/null | sed -n 's/.*type:\([0-9]*\), rx_flow_ctrl:\([0-9]*\).*/type\1\/rxfl\2/p'; }
     TD="$(tdma_of "$WD/btc_before.txt") -> $(tdma_of "$WD/btc_after.txt")"
-    printf "%s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | guard readbacks %s: %s | %s | %s\n" \
+    printf "%s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | guard readbacks %s: %s | %s | %s | %s\n" \
         "$W" "$c" "${PKTS:-?}" "$RATE" "$BPS" "${STALLS:-?}" "${STARV:-?}" "${P95:-?}" "${WORST:-?}" \
-        "$PING" "${PS:-?}" "${STATE:-}" "$GUARD" "${OVL:-none}" "$ACKS" "$TD" | tee -a "$SUMMARY"
+        "$PING" "${PS:-?}" "${STATE:-}" "$GUARD" "${OVL:-none}" "$ACKS" "$TD" "$LKBS" | tee -a "$SUMMARY"
 done
 
 echo "[*] results: $OUT (summary.txt has one line per window)"

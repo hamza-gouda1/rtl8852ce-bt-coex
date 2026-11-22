@@ -21,7 +21,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   with `CONFIG_RTW89_DEBUGMSG`.
 - `patches/0005`: send the RTL8852C TDMA policy in the accepted encoding.
 - `scripts/coex-aba.sh`: A/B/A harness for the association cliff, with
-  btc_info, ping, guard journal and firmware done-acks per window.
+  btc_info, ping, guard journal and firmware done-acks per window;
+  `-l down|udp` loads Wi-Fi (parallel downloads or a UDP flood to the
+  gateway) during associated windows and records the load's kB/s.
 - `scripts/btc-h2c-ack-probe.sh`: firmware accept/refuse codes for the
   coex policy command per TDMA encoding.
 - `scripts/wifi-fw-override.sh`: run an upstream `rtw8852c_fw-2.bin` from

@@ -332,7 +332,14 @@ deficit. Reading:
   used: its baseline had no cliff and one control window is contaminated
   (see that run's `NOTE.txt`). The test on an AP like Beanos is
   `coex-aba.sh -r off assoc-v3 off assoc off assoc-v3 off assoc off` on the
-  0005 build.
+  0005 build. Without such an AP, `-l down` (4 parallel downloads, Wi-Fi
+  receive) or `-l udp` (UDP flood to the gateway, Wi-Fi transmit, no
+  mobile data) loads every associated window and records the load's kB/s.
+  This is a stand-in, not the same condition: an AP of our own under load
+  is not a busy channel with other people's traffic and retries. A pass
+  under load would narrow the question; only a run on a hostile AP closes
+  it. The load column also gives the first Wi-Fi throughput figure under
+  PS-TDMA.
 - **The slot table.** Every accepted command was TDMA-only (11 bytes). In
   the 02:36 run the patch-0005 windows still logged 32 refused policy
   commands each, next to 3 and 5 accepted ones (stock windows: 35 and 36,
