@@ -17,7 +17,8 @@ abstract: >-
   laptop the Wi-Fi firmware refuses every coexistence policy command the
   stock rtw89 sends (so time-division never runs); a driver patch sends the
   encoding the firmware accepts and the firmware then runs the commanded
-  TDMA. Its effect on the measured A2DP cliff is not yet measured.
+  TDMA; on one mild-cliff AP that restored A2DP delivery to the Wi-Fi-off
+  level. Its effect on the severe hostile-AP cliff is not yet measured.
   The toolkit includes a direct-HCI AFH workaround, live policy tuning,
   verified sends, live-map readback, a hold-down against Wi-Fi flaps,
   measurement tooling for the Bluetooth-to-Wi-Fi direction and an AFH

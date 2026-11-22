@@ -1,0 +1,23 @@
+# coex-aba 20261122-023617  iface=wlp108s0 ssid=Hamza Gouda ps0=off dur=15s settle=5s
+# kernel 7.0.13-3-liquorix-amd64; rtw89_core otree-dbg-0005; reports(-r)=1; vendor probe: HCI command rejected: status 0x01 (Unknown Command)
+# Interface wlp108s0
+# 	ifindex 13
+# 	wdev 0x500000001
+# 	addr xx:xx:xx:xx:xx:xx
+# 	type managed
+# 	wiphy 5
+# 	channel 13 (2472 MHz), width: 20 MHz, center1: 2472 MHz
+# 	txpower 20.00 dBm
+# 	multicast TXQ:
+# 		qsz-byt	qsz-pkt	flows	drops	marks	overlmt	hashcol	tx-bytes	tx-packets
+# 		0	0	0	0	0	0	0	0		0
+# window | condition | packets | rate/s | stalls>50ms | starvation s | p95 | worst | ping loss/avg | ps | state | guard | SET_CX_POLICY acks | fw TDMA before -> after
+01-off | off | 1878 | 125.2 | 0 | 0.0 | - | - | - | off |  | guard readbacks 0: none | ret3 x2  | type2/rxfl0 -> type2/rxfl0
+02-assoc-v3 | assoc-v3 | 1083 | 72.2 | 1 | 0.1 | 64.0 ms | 64.0 ms | 0%/8.892ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) fmt 3 fver 3 | guard readbacks 1: 0 overlap  | ret3 x35  | type0/rxfl0 -> type0/rxfl0
+03-off | off | 1876 | 125.1 | 0 | 0.0 | - | - | - | off |  | guard readbacks 0: none | ret0 x1 ret3 x1  | type0/rxfl0 -> type0/rxfl0
+04-assoc | assoc | 1873 | 124.9 | 1 | 0.1 | 50.6 ms | 50.6 ms | 0%/71.850ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) fmt 0 fver -1 | guard readbacks 0: none | ret0 x3 ret3 x32  | type2/rxfl0 -> type2/rxfl0
+05-off | off | 1876 | 125.1 | 0 | 0.0 | - | - | - | off |  | guard readbacks 0: none | ret3 x2  | type2/rxfl0 -> type2/rxfl0
+06-assoc-v3 | assoc-v3 | 1452 | 96.8 | 8 | 0.5 | 75.9 ms | 75.9 ms | 0%/10.394ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) fmt 3 fver 3 | guard readbacks 1: 0 overlap  | ret3 x36  | type0/rxfl0 -> type0/rxfl0
+07-off | off | 1734 | 115.6 | 0 | 0.0 | - | - | - | off |  | guard readbacks 0: none | ret0 x1 ret3 x1  | type0/rxfl0 -> type0/rxfl0
+08-assoc | assoc | 1870 | 124.7 | 0 | 0.0 | - | - | 0%/31.086ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) fmt 0 fver -1 | guard readbacks 0: none | ret0 x5 ret3 x32  | type2/rxfl0 -> type2/rxfl0
+09-off | off | 1875 | 125.0 | 0 | 0.0 | - | - | - | off |  | guard readbacks 0: none | ret3 x1  | type2/rxfl0 -> type2/rxfl0

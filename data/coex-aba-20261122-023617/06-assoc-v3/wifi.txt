@@ -1,0 +1,12 @@
+Connected to xx:xx:xx:xx:xx:xx (on wlp108s0)
+	SSID: Hamza Gouda
+	freq: 2472.0
+	RX: 421287 bytes (757 packets)
+	TX: 340480 bytes (811 packets)
+	signal: -41 dBm
+	rx bitrate: 86.7 MBit/s VHT-MCS 8 short GI VHT-NSS 1
+	tx bitrate: 72.2 MBit/s MCS 7 short GI
+	bss flags: short-preamble short-slot-time
+	dtim period: 2
+	beacon int: 100
+Power save: off

@@ -289,24 +289,61 @@ Verification, 22 Nov 02:26:59, build otree-dbg-0005, no knobs set:
 
 btc_info then reads `fcxtdma[4/4]` (previously `[4/3]`).
 
+### Effect on A2DP delivery: phone hotspot (mild cliff)
+
+22 Nov 02:36, phone hotspot ("Hamza Gouda", ch 13 / 20 MHz), build
+otree-dbg-0005, WL FW 0.27.129.4, SBC-XQ, guard active with 0 live overlap.
+`coex-aba.sh -r off assoc-v3 off assoc off assoc-v3 off assoc off`: the
+stock encoding (`assoc-v3`) and the patch-0005 default (`assoc`) alternate,
+each after a Wi-Fi-off window that sets the next window's encoding before
+the reconnect; the firmware TDMA state is read back in every window.
+
+| Window | Firmware TDMA (readback) | Delivered | vs Wi-Fi off | ACL packet sizes | Ping loss / avg |
+|---|---|---:|---:|---|---|
+| Wi-Fi off | - | 65.1 kB/s | 100% | 521 B only | - |
+| stock encoding | type 0 (refused x35) | **44.5 kB/s** | **68%** | 561-677 B | 0% / 8.9 ms |
+| Wi-Fi off | - | 65.2 kB/s | 100% | 521 B only | - |
+| patch 0005 | type 2 (accepted x3) | **65.1 kB/s** | **100%** | 521 B only | 0% / 71.9 ms |
+| Wi-Fi off | - | 65.2 kB/s | 100% | 521 B only | - |
+| stock encoding | type 0 (refused x36) | **58.8 kB/s** | **90%** | 521-673 B | 0% / 10.4 ms |
+| Wi-Fi off | - | 63.7 kB/s | 98% | recovering | - |
+| patch 0005 | type 2 (accepted x5) | **65.0 kB/s** | **100%** | 521 B only | 0% / 31.1 ms |
+| Wi-Fi off | - | 65.1 kB/s | 100% | 521 B only | - |
+
+Delivered bytes per second on the A2DP handle is the metric here: in the
+stock windows the encoder changed its packet size while the sink fell
+behind, so packets/s and the > 50 ms stall count (1 and 8) understate the
+deficit. Reading:
+
+- On this AP the stock driver under-delivers A2DP by 10-32% while
+  associated; with patch 0005 delivery equals the Wi-Fi-off level in both
+  windows, with the firmware's TDMA verified on.
+- PS-TDMA costs Wi-Fi latency: ping RTT 31-72 ms against 9-10 ms, no loss.
+  Throughput was not measured.
+- Limits: one AP with a mild cliff, two windows per condition, 15 s each.
+  It does not show the effect on the hostile AP of the association-cliff
+  measurement (21-23 pkt/s, 63% starvation).
+
 ### Not yet measured
 
-- **The cliff with TDMA running.** The hostile AP was not reachable after
-  the fix was found. The only A/B with the accepted encoding (22 Nov 02:16,
-  phone hotspot) had no cliff to cure: plain association already gave 95.7
-  and 125.1 pkt/s. The accepted encoding gave 124.0 and 120.8 pkt/s with
-  0 and 1 stalls, i.e. it did not degrade Bluetooth there. Its second
-  baseline window is contaminated (see that run's `NOTE.txt`). Whether
-  patch 0005 restores healthy A2DP on an AP like Beanos is unknown. The
-  test is `coex-aba.sh -r off assoc-v3 off assoc off assoc-v3 off assoc off`
-  on the 0005 build.
-- **The slot table.** Every accepted command was TDMA-only (11 bytes). No
-  accepted command has carried the v1 slot-table TLV, so whether the
-  firmware also needs a different slot encoding is open (`fcxslots[0/1]`:
-  no SLOT report has arrived).
-- **Wi-Fi cost of PS-TDMA.** Ping RTT on the hotspot rose from 9.5 ms
-  (baseline) to 59.0 ms in the first accepted window. Two windows on one
-  AP are not a throughput measurement.
+- **The hostile-AP cliff with TDMA running.** The channel-4 AP was not
+  reachable after the fix was found. The A/B above shows the effect only
+  where the cliff is mild. An earlier hotspot run (22 Nov 02:16) is not
+  used: its baseline had no cliff and one control window is contaminated
+  (see that run's `NOTE.txt`). The test on an AP like Beanos is
+  `coex-aba.sh -r off assoc-v3 off assoc off assoc-v3 off assoc off` on the
+  0005 build.
+- **The slot table.** Every accepted command was TDMA-only (11 bytes). In
+  the 02:36 run the patch-0005 windows still logged 32 refused policy
+  commands each, next to 3 and 5 accepted ones (stock windows: 35 and 36,
+  all refused). Command lengths were not logged in that run; since every
+  TDMA-only command was accepted, the refused ones are most likely
+  slot-table updates in the v1 encoding, which would mean the firmware runs
+  TDMA with its own slot tables. Not verified (`fcxslots[0/1]`: no SLOT
+  report has arrived). Next step: `btc-h2c-ack-probe.sh -d 15 0:-1:N` on
+  the 0005 build, which logs the lengths.
+- **Wi-Fi throughput under PS-TDMA.** Only ping latency is measured so far
+  (above); no throughput test has been run.
 - **Other firmware.** The accepted encoding is verified on 0.27.129.4
   only; 0.27.125.0 was tested only with the v3 body (refused).
 

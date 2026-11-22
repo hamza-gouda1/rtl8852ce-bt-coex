@@ -16,8 +16,9 @@ coexistence policy command the stock `rtw89` sends for RTL8852C (done-ack
 return code 3, 35 of 35 on two firmware versions), so time-division (TDMA)
 never runs and Bluetooth gets no protected air time. Patch 0005 sends the one
 encoding the firmware accepts, and the firmware then runs the commanded
-PS-TDMA. Whether that cures the measured A2DP cliff on a hostile AP is **not
-yet measured**. See [ROOT-CAUSE.md](docs/ROOT-CAUSE.md) and
+PS-TDMA. On a phone hotspot with a mild cliff it restored A2DP delivery to
+the Wi-Fi-off level (stock driver 68% and 90%, patch 0005 100% and 100%).
+Whether it cures the severe cliff on a hostile AP is **not yet measured**. See [ROOT-CAUSE.md](docs/ROOT-CAUSE.md) and
 [the measurements](docs/MEASUREMENTS.md#why-time-division-never-ran-2026-11-22).
 The earlier "BT coex version 0" and empty-AFH-report findings were a driver
 report-parsing artifact (fixed by patch 0003).
@@ -328,8 +329,9 @@ RTL8852C family.
 - [x] **Bluetooth → Wi-Fi health tooling** and an **AFH positive control** to test the causal claim (v1.1)
 - [x] **10-minute capture with the guard active** (2026-11-21): 1,099 stalls > 50 ms / 204.9 s starvation **with verified zero-overlap live maps** — overlap was not the bottleneck that night; the 488 comparison is confounded and no guard-vs-no-guard conclusion can be drawn (see [MEASUREMENTS.md](docs/MEASUREMENTS.md))
 - [x] **Root cause of the missing time-division** (2026-11-22): the WL firmware refuses every stock `SET_CX_POLICY` (ret 3, 35/35 on fw 0.27.125.0 and 0.27.129.4); patch 0005's encoding is accepted and the firmware runs the commanded PS-TDMA
-- [ ] **Measure patch 0005 against the association cliff** on a hostile AP: `coex-aba.sh -r off assoc-v3 off assoc off assoc-v3 off assoc off`
-- [ ] Check whether the slot-table TLV also needs a new encoding, and measure the Wi-Fi cost of PS-TDMA
+- [x] **Patch 0005 against a mild cliff** (phone hotspot, 2026-11-22): delivery 68%/90% stock → 100%/100% with 0005; ping 9-10 ms → 31-72 ms
+- [ ] **Measure patch 0005 against the severe cliff** on a hostile AP: `coex-aba.sh -r off assoc-v3 off assoc off assoc-v3 off assoc off`
+- [ ] Slot-table TLV: most remaining policy commands are still refused with 0005; log their lengths and find the accepted encoding; measure Wi-Fi throughput under PS-TDMA
 - [ ] Run the 3-condition Wi-Fi health protocol and the AFH positive control on hardware
 - [ ] Upstream submission to linux-wireless (patches 0003's parser fix, 0005) once the cliff measurement is in
 

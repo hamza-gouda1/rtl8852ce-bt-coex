@@ -10,7 +10,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   refuses every stock `SET_CX_POLICY` H2C (done-ack ret 3; 17/17 on
   0.27.125.0, 18/18 on 0.27.129.4); only the v7 TLV header with version 4
   is accepted. The earlier "BT coex v0" finding was a report-parser
-  artifact. Effect on the A2DP cliff not yet measured.
+  artifact. On a phone hotspot (mild cliff) patch 0005 restored A2DP
+  delivery from 68%/90% to 100%/100% of the Wi-Fi-off level; the severe
+  hostile-AP cliff is not yet measured.
 
 ### Added
 - `patches/0003`: keep parsing firmware reports after a length-mismatched

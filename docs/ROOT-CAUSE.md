@@ -4,8 +4,10 @@
 Wi-Fi firmware refuses every coexistence policy command the stock rtw89
 sends for RTL8852C, so time-division (TDMA) never runs. Patch 0005 sends the
 one encoding the firmware accepts, and the firmware then runs the commanded
-TDMA. Whether that cures the measured A2DP cliff on a hostile AP is **not
-yet measured**. Evidence: [MEASUREMENTS.md](MEASUREMENTS.md#why-time-division-never-ran-2026-11-22).
+TDMA. On a phone hotspot with a mild cliff it restored A2DP delivery to the
+Wi-Fi-off level (stock 68% and 90%, patch 0005 100% and 100%, A/B/A with the
+firmware state read back). Whether it cures the severe cliff on the hostile
+AP is **not yet measured**. Evidence: [MEASUREMENTS.md](MEASUREMENTS.md#why-time-division-never-ran-2026-11-22).
 
 ## Hardware topology
 
@@ -42,9 +44,13 @@ mailbox statistics, AFH maps.
    version byte of 4 and the bare 8-byte struct (two independent sweeps; the
    firmware report then follows the commanded policy field by field). Patch
    0005 makes that the driver default.
-4. **Not yet shown:** that running TDMA restores A2DP on the hostile AP where
-   the cliff was measured, whether the slot-table TLV also needs a new
-   encoding (no accepted command has carried one), and the Wi-Fi cost.
+4. **Measured effect so far:** on the phone hotspot, stock 44.5 and
+   58.8 kB/s delivered vs 65.1 kB/s with Wi-Fi off; patch 0005 65.1 and
+   65.0 kB/s, at a ping cost of 31-72 ms vs 9-10 ms.
+5. **Not yet shown:** that running TDMA restores A2DP on the hostile AP where
+   the severe cliff was measured, and whether the slot-table TLV also needs
+   a new encoding (policy commands that most likely carry it are still
+   refused with patch 0005).
 
 ## Earlier observations, superseded
 

@@ -1,0 +1,18 @@
+FIRST EFFECT MEASUREMENT OF PATCH 0005 - MILD AP, NOT THE HOSTILE ONE.
+
+2026-11-22 02:36, phone hotspot ("Hamza Gouda", ch 13), build
+otree-dbg-0005, WL FW 0.27.129.4, guard active (0 live overlap), SBC-XQ.
+Conditions alternate stock encoding (assoc-v3: btc_tdma_fmt=3 fver=3,
+firmware refuses, TDMA type 0 verified by readback) and the patch-0005
+default (assoc: accepted, TDMA type 2 verified), each after a Wi-Fi-off
+window that sets the next window's encoding before the reconnect.
+
+Use delivered kB/s on the A2DP handle, not packets/s: in stock windows the
+encoder changed packet size (561-677 B instead of 521 B) while the sink
+fell behind, so packet counts and the >50 ms stall count understate it.
+Healthy (Wi-Fi off): 65.1-65.2 kB/s. Stock: 44.5 and 58.8 kB/s. 0005:
+65.1 and 65.0 kB/s. The 07-off window (63.7) is the encoder recovering
+after a stock window.
+
+This AP gives a mild cliff only. It does not show the effect on an AP like
+Beanos (21-23 pkt/s, 63% starvation), which is still unmeasured.
