@@ -1,0 +1,5 @@
+PING 172.17.0.1 (172.17.0.1) from 172.17.27.167 wlp108s0: 56(84) bytes of data.
+
+--- 172.17.0.1 ping statistics ---
+74 packets transmitted, 73 received, 1.35135% packet loss, time 14826ms
+rtt min/avg/max/mdev = 0.668/1.483/15.051/2.001 ms

@@ -1,0 +1,24 @@
+# coex-aba 20261122-151544  iface=wlp108s0 ssid=campus-AP ps0=off dur=15s settle=5s
+# kernel 7.0.13-3-liquorix-amd64; rtw89_core otree-dbg-0006; reports(-r)=1; load(-l)=udp cap(-L)=25Mbit/s; vendor probe: HCI command rejected: status 0x01 (Unknown Command)
+# Interface wlp108s0
+# 	ifindex 9
+# 	wdev 0x100000001
+# 	addr xx:xx:xx:xx:xx:xx
+# 	ssid campus-AP
+# 	type managed
+# 	wiphy 1
+# 	channel 36 (5180 MHz), width: 40 MHz, center1: 5190 MHz
+# 	txpower 23.00 dBm
+# 	multicast TXQ:
+# 		qsz-byt	qsz-pkt	flows	drops	marks	overlmt	hashcol	tx-bytes	tx-packets
+# 		0	0	0	0	0	0	0	0		0
+# window | condition | packets | rate/s | kB/s | stalls>50ms | starvation s | p95 | worst | ping loss/avg | ps | state | guard | SET_CX_POLICY acks | fw TDMA before -> after | Wi-Fi load kB/s | link events
+01-off | off | 1875 | 125.0 | 65.1 | 0 | 0.0 | - | - | - | off |  | guard readbacks 0: none | ret3 x2  | type0/rxfl0/pol2 -> type0/rxfl0/pol2 | - | 0
+02-assoc-v3 | assoc-v3 | ? | 0.0 | 0.0 | ? | ? | ? | ? | 0%/1.055ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) fmt 3 fver 3 policy -1 | guard readbacks 1: none | ret3 x33  | type0/rxfl0/pol2 -> type0/rxfl0/pol2 | udp tx 3278 | 0
+03-off | off | 1009 | 67.3 | 41.9 | 0 | 0.0 | - | - | - | off |  | guard readbacks 0: none | ret0 x1 ret3 x1  | type0/rxfl0/pol2 -> type0/rxfl0/pol2 | - | 0
+04-assoc | assoc | 1875 | 125.0 | 65.1 | 0 | 0.0 | - | - | 0%/2.536ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) fmt 0 fver -1 policy -1 | guard readbacks 0: none | ret0 x5 ret3 x28  | type0/rxfl0/pol2 -> type0/rxfl0/pol2 | udp tx 3288 | 0
+05-off | off | 1876 | 125.1 | 65.2 | 0 | 0.0 | - | - | - | off |  | guard readbacks 1: none | ret3 x2  | type0/rxfl0/pol2 -> type0/rxfl0/pol2 | - | 0
+06-assoc-v3 | assoc-v3 | ? | 0.0 | 0.0 | ? | ? | ? | ? | 0%/1.057ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) fmt 3 fver 3 policy -1 | guard readbacks 0: none | ret3 x31  | type0/rxfl0/pol2 -> type0/rxfl0/pol2 | udp tx 3279 | 0
+07-off | off | 1032 | 68.8 | 42.7 | 0 | 0.0 | - | - | - | off |  | guard readbacks 0: none | ret0 x1 ret3 x1  | type0/rxfl0/pol2 -> type0/rxfl0/pol2 | - | 0
+08-assoc | assoc | 1875 | 125.0 | 65.1 | 0 | 0.0 | - | - | 1.35135%/1.483ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) fmt 0 fver -1 policy -1 | guard readbacks 1: none | ret0 x5 ret3 x28  | type2/rxfl0/pol2 -> type0/rxfl0/pol2 | udp tx 3274 | 0
+09-off | off | 1875 | 125.0 | 65.1 | 0 | 0.0 | - | - | - | off |  | guard readbacks 0: none | ret3 x1  | type0/rxfl0/pol2 -> type0/rxfl0/pol2 | - | 0

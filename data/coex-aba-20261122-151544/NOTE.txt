@@ -1,0 +1,14 @@
+CAMPUS AP, 5 GHz, 25 Mbit/s UDP LOAD, PATCH-0006 BUILD - REPEAT OF 144028.
+
+2026-11-22 15:15, "campus-AP" 5 GHz ch 36 (5180 MHz, -45..-50 dBm),
+build otree-dbg-0006 (patches 0001-0006), WL FW 0.27.129.4, guard active,
+load -l udp -L 25.
+Stock encoding (assoc-v3): 0 ACL packets in both windows (A2DP fully
+starved for 15 s), load delivered (3278 / 3279 kB/s), 0 link events. The
+off windows after them (03, 07: 67-69 pkt/s, ~65%) are the encoder
+catching up, with 0 stalls.
+Patch build (assoc): 65.1 / 65.1 kB/s (100%), 0 stalls > 50 ms, load
+3288 / 3274 kB/s, ping 2.5 / 1.5 ms, 0 link events; policy OFF_EQ0
+(action WL_5G). Patch 0006 does not touch the 5 GHz path, so this is a
+replication of the 0005 result on the installed build, not a test of
+0006's change (which is the 2.4 GHz idle branch).

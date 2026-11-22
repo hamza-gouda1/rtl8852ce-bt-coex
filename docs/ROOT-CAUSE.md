@@ -58,8 +58,9 @@ mailbox statistics, AFH maps.
    bug only because the firmware refuses the policy. Patch 0006 uses
    `PAUTO_TD50B1`, the same slot scheme with the handshake.
 5. **Measured effect, under a 25 Mbit/s Wi-Fi load:** stock 0-27% of the
-   Wi-Fi-off A2DP rate (7 windows, three APs, 2.4 and 5 GHz). Patch 0005 on
-   5 GHz: 100% in both windows, load carried, no link events. PS-TDMA on
+   Wi-Fi-off A2DP rate (9 windows, three APs, 2.4 and 5 GHz). Patches on
+   5 GHz: 100% in 4 of 4 windows (0005 and the 0006 build), load carried,
+   no link events. PS-TDMA on
    2.4 GHz (hotspot, policy forced at runtime): 98-100% in 5 windows, load
    carried, ping 60-101 ms, no link events. Without load, a phone hotspot
    gave stock 68% / 90% and patch 0005 100% / 100%.

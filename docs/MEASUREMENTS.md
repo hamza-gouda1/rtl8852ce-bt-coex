@@ -342,6 +342,7 @@ audio is compared with the run's own Wi-Fi-off windows (65.1 kB/s).
 | 13:35 | campus, 2.4 GHz ch 6 | 10.4 kB/s (16%), 5.4 kB/s (8%) | 10.2 s, 10.4 s | 0 |
 | 13:41 | campus, 2.4 GHz ch 6 | 5.1 kB/s (8%), 6.6 kB/s (10%) | 9.3 s, 9.8 s | 0 |
 | 14:40 | campus, **5 GHz** ch 36 | 0 packets (0%), 4.8 kB/s (7%) | no packets at all, 11.9 s | 0 |
+| 15:15 | campus, **5 GHz** ch 36 | 0 packets (0%), 0 packets (0%) | no packets at all (both) | 0 |
 | 14:51 | hotspot, 2.4 GHz ch 1 | 17.4 kB/s (27%) | 9.0 s | 0 |
 
 The load was carried in full (3.1-3.3 MB/s) in every stock window. The
@@ -366,7 +367,10 @@ lost the same way.
 
 **Patch 0005 on 5 GHz under load: passes** (run 14:40). Both windows
 65.1 kB/s (100%), 0 stalls > 50 ms, 0 s starvation, load 3293 / 3287 kB/s,
-ping 11 / 1.2 ms, 0 link events. The driver runs action `WL_5G` with
+ping 11 / 1.2 ms, 0 link events. Repeated on the installed 0006 build
+(run 15:15, same AP; 0006 does not change the 5 GHz path): both windows
+65.1 kB/s, 0 stalls, load 3288 / 3274 kB/s, ping 2.5 / 1.5 ms, 0 link
+events, while both stock windows carried no A2DP packets at all. The driver runs action `WL_5G` with
 policy `OFF_EQ0` (TDMA off, equal-priority tables), which the firmware
 accepts with 0005 and refuses without it.
 
