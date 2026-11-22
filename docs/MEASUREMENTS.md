@@ -370,7 +370,9 @@ lost the same way.
 ping 11 / 1.2 ms, 0 link events. Repeated on the installed 0006 build
 (run 15:15, same AP; 0006 does not change the 5 GHz path): both windows
 65.1 kB/s, 0 stalls, load 3288 / 3274 kB/s, ping 2.5 / 1.5 ms, 0 link
-events, while both stock windows carried no A2DP packets at all. The driver runs action `WL_5G` with
+events, while both stock windows carried no A2DP packets at all. Without
+load on the same AP (run 15:19) both drivers delivered 99-100% with ping
+under 1.3 ms: on 5 GHz the cliff appears only with Wi-Fi traffic. The driver runs action `WL_5G` with
 policy `OFF_EQ0` (TDMA off, equal-priority tables), which the firmware
 accepts with 0005 and refuses without it.
 
