@@ -7,13 +7,23 @@
 # Safety: originals kept in <script dir>/orig-backup/; any failure writes
 # swap-failure.log and rolls back automatically.
 # Cost: ~10 s WiFi interruption. Bluetooth untouched.
+#
+# Usage: sudo bash swap-modules.sh [SRC_DIR [WORK_DIR]]
+#   SRC_DIR   directory holding the built .ko files (default WORK_DIR/rtw89-src)
+#   WORK_DIR  where orig-backup/ and swap-failure.log live (default: this
+#             script's directory). Use the same WORK_DIR every time, or the
+#             rollback cannot find the stock modules.
+# When our build is already installed and SRC_DIR holds a different build,
+# the new .ko files are copied in before the reload (earlier versions only
+# reloaded, so a rebuilt module was silently never installed).
 set -u
 KVER=$(uname -r)
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+WORK=${2:-$SCRIPT_DIR}
 MODDIR="/lib/modules/$KVER/kernel/drivers/net/wireless/realtek/rtw89"
-BACKUP="$SCRIPT_DIR/orig-backup"
-SRC="$SCRIPT_DIR/rtw89-src"
-FAILLOG="$SCRIPT_DIR/swap-failure.log"
+BACKUP="$WORK/orig-backup"
+SRC=${1:-$WORK/rtw89-src}
+FAILLOG="$WORK/swap-failure.log"
 MODS="rtw89_core rtw89_pci rtw89_8852c rtw89_8852ce"
 
 ok() { echo "[OK] $*"; }
@@ -72,7 +82,22 @@ ORIG_PRESENT=false
 [ -f "$MODDIR/rtw89_core.ko.zst" ] && ORIG_PRESENT=true
 
 if $OUR_INSTALLED; then
-    echo "[*] Our build is already installed -- reloading modules."
+    for m in $MODS; do
+        [ -f "$BACKUP/$m.ko.zst" ] || { echo "stock backup $BACKUP/$m.ko.zst missing -- wrong WORK_DIR? nothing changed"; exit 1; }
+    done
+    CHANGED=""
+    for m in $MODS; do
+        cmp -s "$SRC/$m.ko" "$MODDIR/$m.ko" || CHANGED="$CHANGED $m"
+    done
+    if [ -n "$CHANGED" ]; then
+        echo "[*] Our build is installed; installing the new build from $SRC:$CHANGED"
+        for m in $MODS; do
+            cp "$SRC/$m.ko" "$MODDIR/$m.ko" || { diag; rollback; exit 1; }
+        done
+        depmod -a "$KVER" || { diag; rollback; exit 1; }
+    else
+        echo "[*] Our build is already installed and identical -- reloading modules."
+    fi
 elif $ORIG_PRESENT; then
     echo "[*] Stock modules in place -- installing our build ..."
     for m in $MODS; do
@@ -115,6 +140,7 @@ fi
 echo "[OK] all rtw89 modules unloaded"
 
 echo "[*] Loading rtw89 build ..."
+CREATED0=$(journalctl -k -b --no-pager | grep -c 'rtw89: debugfs dir created')
 modprobe rtw89_8852ce || { diag; rollback; exit 1; }
 
 echo "[*] LOADED-MODULE IDENTITIES (version otree-dbg = our build):"
@@ -144,6 +170,17 @@ for i in $(seq 1 20); do
     sleep 1
 done
 
+# A debugfs dir left behind by an earlier build (patch 0001 without 0004
+# never removed it) satisfies a plain existence check, but every read of
+# it oopses. Require that THIS load created the dir.
+journalctl --sync 2>/dev/null
+CREATED1=$(journalctl -k -b --no-pager | grep -c 'rtw89: debugfs dir created')
+if [ "$CREATED1" -le "$CREATED0" ]; then
+    fail "this load did not create /sys/kernel/debug/rtw89 (kernel log: $(journalctl -k -b --no-pager | grep 'debugfs dir' | tail -1 | sed 's/^\[[^]]*\] //'))"
+    echo "    A stale dir from the previous module blocks it and must NOT be read (reads oops)."
+    echo "    The new driver is installed and Wi-Fi works; reboot to get a clean debugfs tree."
+    exit 2
+fi
 DBG=$(find_debugfs)
 if [ -n "$DBG" ]; then
     ok "debugfs tree found at: $DBG"
