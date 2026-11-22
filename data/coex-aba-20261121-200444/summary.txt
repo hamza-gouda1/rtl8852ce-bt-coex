@@ -1,0 +1,22 @@
+# coex-aba 20261121-200444  iface=wlp108s0 ssid=Beanos ps0=off dur=15s settle=5s
+# kernel 7.0.13-3-liquorix-amd64; vendor probe: HCI command rejected: status 0x01 (Unknown Command)
+# Interface wlp108s0
+# 	ifindex 3
+# 	wdev 0x1
+# 	addr xx:xx:xx:xx:xx:xx
+# 	ssid Beanos
+# 	type managed
+# 	wiphy 0
+# 	channel 4 (2427 MHz), width: 20 MHz, center1: 2427 MHz
+# 	txpower 20.00 dBm
+# 	multicast TXQ:
+# 		qsz-byt	qsz-pkt	flows	drops	marks	overlmt	hashcol	tx-bytes	tx-packets
+# 		0	0	0	0	0	0	0	0		0
+# window | condition | packets | rate/s | stalls>50ms | starvation s | p95 | worst | ping loss/avg | ps | state
+01-off | off | 1009 | 67.3 | 0 | 0.0 | - | - | - | off |  | guard readbacks 0: none
+02-assoc | assoc | 131 | 8.7 | 27 | 12.0 | 1210.7 ms | 1904.1 ms | 5.33333%/110.637ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) | guard readbacks 1: 0 overlap 
+03-assoc-ps | assoc-ps | 207 | 13.8 | 38 | 11.3 | 884.7 ms | 1091.5 ms | 5.47945%/438.628ms | on | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) | guard readbacks 0: none
+04-assoc | assoc | 118 | 7.9 | 27 | 12.6 | 1635.5 ms | 2087.3 ms | 4%/37.957ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) | guard readbacks 0: none
+05-assoc-ignwl | assoc-ignwl | 172 | 11.5 | 37 | 11.4 | 1187.3 ms | 1614.6 ms | 2.66667%/121.592ms | off | ignwl 1: HCI command rejected: status 0x01 (Unknown Command) | guard readbacks 1: 0 overlap 
+06-assoc | assoc | 230 | 15.3 | 41 | 9.1 | 548.8 ms | 1304.4 ms | 27.9412%/553.781ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) | guard readbacks 0: none
+07-off | off | 1022 | 68.1 | 0 | 0.0 | - | - | - | off |  | guard readbacks 0: none

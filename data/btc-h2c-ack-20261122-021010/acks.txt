@@ -1,0 +1,2 @@
+      4 class: 16, func: 0, ret: 0
+      8 class: 16, func: 3, ret: 3

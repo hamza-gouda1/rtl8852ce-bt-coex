@@ -1,0 +1,12 @@
+CONFOUNDED RUN - do not use for coexistence conclusions.
+
+Recorded on the boot that started 2026-11-21 17:02 after a module reload
+(swap to the patch-0003 build at 20:21). Patch 0001 never removed
+/sys/kernel/debug/rtw89, so the reloaded driver failed to create its own
+tree (-EEXIST) and every btc_info read in this run oopsed the kernel in
+freed code (NULL dereference in rtw89_mac_write_xtal_si_be; 14 oopses per
+run, 28 across runs 202122 and 202511). No btc_info snapshot exists, the
+btc_rpt_wl_all/btc_tdma_fver knobs were applied without any readback, and
+the Bluetooth numbers were taken on an oops-tainted kernel. Fixed by
+patches/0004 plus the stale-debugfs guards in swap-modules.sh and
+coex-aba.sh; repeat after a reboot.

@@ -1,0 +1,2 @@
+Nov 21 20:21:48 hamza-gouda-ASUS-TUF-Gaming-F16-FX608JHR-FX608JHR bt-afh-guard[380694]: Wi-Fi link returned within the hold-down window; mask unchanged
+Nov 21 20:21:53 hamza-gouda-ASUS-TUF-Gaming-F16-FX608JHR-FX608JHR bt-afh-guard[380844]: live map handle 2: 36 ch used, 0 overlap with Wi-Fi 2415-2439 MHz

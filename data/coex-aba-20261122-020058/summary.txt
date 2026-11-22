@@ -1,0 +1,21 @@
+# coex-aba 20261122-020058  iface=wlp108s0 ssid=Hamza Gouda ps0=off dur=15s settle=5s
+# kernel 7.0.13-3-liquorix-amd64; rtw89_core otree-dbg-0003; reports(-r)=1; vendor probe: HCI command rejected: status 0x01 (Unknown Command)
+# Interface wlp108s0
+# 	ifindex 3
+# 	wdev 0x1
+# 	addr xx:xx:xx:xx:xx:xx
+# 	type managed
+# 	wiphy 0
+# 	channel 13 (2472 MHz), width: 20 MHz, center1: 2472 MHz
+# 	txpower 20.00 dBm
+# 	multicast TXQ:
+# 		qsz-byt	qsz-pkt	flows	drops	marks	overlmt	hashcol	tx-bytes	tx-packets
+# 		0	0	0	0	0	0	0	0		0
+# window | condition | packets | rate/s | stalls>50ms | starvation s | p95 | worst | ping loss/avg | ps | state
+01-off | off | 1721 | 114.7 | 5 | 3.8 | 1251.7 ms | 1251.7 ms | - | off |  | guard readbacks 1: 0 overlap 
+02-assoc | assoc | 832 | 55.5 | 22 | 4.8 | 992.2 ms | 1664.5 ms | 0%/43.889ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) fver -1 | guard readbacks 0: none
+03-assoc-fver4 | assoc-fver4 | 1227 | 81.8 | 12 | 4.7 | 1023.1 ms | 1023.1 ms | 1.33333%/80.264ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) fver 4 | guard readbacks 1: 0 overlap 
+04-assoc | assoc | 1570 | 104.7 | 9 | 3.0 | 1276.4 ms | 1276.4 ms | 0%/53.884ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) fver -1 | guard readbacks 0: none
+05-assoc-fver4 | assoc-fver4 | 1588 | 105.9 | 8 | 6.2 | 1695.9 ms | 1695.9 ms | 1.40845%/30.742ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) fver 4 | guard readbacks 1: 0 overlap 
+06-assoc | assoc | 1551 | 103.4 | 13 | 4.0 | 1529.9 ms | 1529.9 ms | 1.33333%/85.627ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) fver -1 | guard readbacks 0: none
+07-off | off | 1747 | 116.5 | 11 | 5.2 | 1045.7 ms | 1045.7 ms | - | off |  | guard readbacks 0: none

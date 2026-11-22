@@ -185,6 +185,131 @@ Reading:
   this data. Not yet tested: 5 GHz association, the laptop's own AP in the
   daytime, a 600 s Wi-Fi-off counterpart.
 
+## Why time-division never ran (2026-11-22)
+
+Same laptop and earbuds (SBC-XQ), guard active with zero live overlap on
+every readback. Driver: the instrumented rtw89 with patches 0001-0004 from
+22 Nov 01:5x on (0003 adds a report-parser fix and diagnostic knobs, 0004
+fixes the debugfs teardown), then 0001-0005. Wi-Fi firmware: distro
+`rtw8852c_fw-2.bin` 0.27.125.0 until 22 Nov 02:10, then upstream 0.27.129.4
+via `scripts/wifi-fw-override.sh`. Tools: `scripts/coex-aba.sh` (A/B/A
+harness) and `scripts/btc-h2c-ack-probe.sh` (firmware done-ack codes with
+`debug_mask` FW|BTC). Raw data: `data/coex-aba-*`, `data/btc-h2c-ack-*`
+(MAC addresses masked); each run folder's `NOTE.txt` states its limits.
+
+### Levers that do not help (Beanos, ch 4, 21 Nov 20:04, fw 0.27.125.0)
+
+| Window | Packets/s | Stalls > 50 ms | Starvation | Ping loss / avg |
+|---|---:|---:|---:|---|
+| Wi-Fi off | 67.3 | 0 | 0.0 s | - |
+| associated | 8.7 | 27 | 12.0 s | 5.3% / 111 ms |
+| associated, 802.11 power save on | 13.8 | 38 | 11.3 s | 5.5% / 439 ms |
+| associated | 7.9 | 27 | 12.6 s | 4.0% / 38 ms |
+| associated, BT ignore-WLAN-act attempted (refused) | 11.5 | 37 | 11.4 s | 2.7% / 122 ms |
+| associated | 15.3 | 41 | 9.1 s | 27.9% / 554 ms |
+| Wi-Fi off | 68.1 | 0 | 0.0 s | - |
+
+- Power save on stays inside the associated range (7.9-15.3 pkt/s).
+- Realtek's userspace path (`rtk_btcoex`, mailbox opcode `0xfc8f`) does not
+  exist in `rtl8852cu_fw_v2`: every send was refused with HCI status 0x01
+  (Unknown Command), so the ignore-WLAN-act window changed nothing.
+- `rtl_bt/rtl8852cu_config.bin` is upstream's link to the 6-byte
+  `rtl8761bu_config.bin` stub (`55 ab 23 87 00 00`, no entries); there is
+  no config content to change.
+
+Runs 2 and 3 (21 Nov 20:21 and 20:25) are confounded and not used: the
+module reload left patch 0001's debugfs dir behind and 28 btc_info reads
+oopsed the kernel (fixed by patch 0004).
+
+### What the firmware actually reports (22 Nov, after a clean reboot)
+
+With the report-parser fix (patch 0003), btc_info reads
+`BT_FW_coex:7 (Match, desired:7)`, `BT_FW:0x1f0d7225`, `fcxbtver[1/1]`,
+`fcxbtafh[2/2]` and a populated BT AFH map. The "BT coex v0 / mismatch"
+reported in every earlier dump was a driver artifact: each MREG report has
+the wrong length, and the parser dropped every report behind it in the same
+C2H (BT_VER, BT_SCAN, BT_AFH, BT_DEVICE). Nothing in the driver acts on that
+value; it was only displayed.
+
+With the firmware's TDMA and CYCLE reports enabled (`btc_rpt_wl_all`,
+`rpt_map=0x77`, TDMA report length-valid), 14 of 14 snapshots read TDMA
+`type:0, rx_flow_ctrl:0` while the driver commanded `PAUTO_TDW1B1` (1539)
+or other policies, and the NULL-STA report showed 0 null frames sent.
+Before 22 Nov the TDMA report was never enabled on this chip, so the
+all-zero TDMA in older dumps was a stale init value, not evidence.
+
+### The firmware refuses the policy command
+
+Firmware done-ack codes for `SET_CX_POLICY` (H2C class 0x10, func 3) and
+`SET_REPORT_EN` (func 0), phone hotspot (ch 13), A2DP playing:
+
+| Probe | WL FW | `SET_CX_POLICY` | `SET_REPORT_EN` | All done-acks with ret 0 |
+|---|---|---|---|---:|
+| 22 Nov 02:06:43 | 0.27.125.0 | 17 of 17 ret 3 | 4 of 4 ret 0 | 190 of 207 |
+| 22 Nov 02:10:10 | 0.27.129.4 | 8 of 8 ret 3 | 4 of 4 ret 0 | 189 of 197 |
+| 22 Nov 02:10:43 | 0.27.129.4 | 5 of 5 ret 3 | 4 of 4 ret 0 | 187 of 192 |
+| 22 Nov 02:11:08 | 0.27.129.4 | 5 of 5 ret 3 | 4 of 4 ret 0 | 186 of 191 |
+
+The refused commands covered three policies (0x0204, 0x0502, 0x0603) and
+both sizes (14-byte TDMA-only and 230-byte TDMA + slot table), with the
+TDMA version byte at 3 and 4. Every non-zero done-ack in these windows was
+a `SET_CX_POLICY`. rtw89 does not define what return code 3 means.
+
+### The encoding the firmware accepts
+
+rtw89 knows three TDMA TLV encodings (v1: 2-byte header + 8-byte struct;
+v3: 2-byte header + version-prefixed 12 bytes, used for 8852C; v7: 3-byte
+header with a version byte + 8-byte struct). Sweep with `btc_tdma_fmt`,
+`btc_tdma_fver`, `btc_policy_no_slot`, fw 0.27.129.4, run twice (02:13:24
+and, after a reload, 02:14:38):
+
+| Encoding | Bytes | Done-ack (run 1 / run 2) | Firmware TDMA after |
+|---|---:|---|---|
+| v3, version 3 (stock), with and without slot table | 14 | ret 3 x2 / x3 | type 0 |
+| v1 | 10 | ret 3 x3 / x3 | type 0 |
+| v7 header, version 3 | 11 | ret 3 x2 / x1 | type 0 |
+| **v7 header, version 4** | **11** | **ret 0 x3 / x3** | **type 2, rx flow ctrl 1** |
+| v3, version 4 | 14 | ret 3 x1 / x1 | (keeps last accepted) |
+
+After an accepted command the firmware report follows the commanded policy
+field by field: 1539 (`PAUTO_TDW1B1`) gives `type:2, rx_flow_ctrl:1,
+tx_pause:1`; 1282 (`AUTO_TD20B1`) gives `type:2, rx_flow_ctrl:0`. A refused
+command leaves the last accepted TDMA running; a driver reload (firmware
+download) resets it to type 0.
+
+Patch 0005 makes this the driver default (`fcxtdma = 4` for the RTL8852C
+0.27.57+ entry, v7 header with version 4, version-4 TDMA report parsed).
+Verification, 22 Nov 02:26:59, build otree-dbg-0005, no knobs set:
+
+| Step | Bytes | Done-ack | Firmware TDMA |
+|---|---:|---|---|
+| build default | 11 | ret 0 x1 | type 2, rx flow ctrl 1 (1539) |
+| stock encoding forced (`btc_tdma_fmt=3 btc_tdma_fver=3`) | 14 | ret 3 x2 | unchanged |
+| build default | 11 | ret 0 x3 | type 2, rx flow ctrl 0 (1282) |
+
+btc_info then reads `fcxtdma[4/4]` (previously `[4/3]`).
+
+### Not yet measured
+
+- **The cliff with TDMA running.** The hostile AP was not reachable after
+  the fix was found. The only A/B with the accepted encoding (22 Nov 02:16,
+  phone hotspot) had no cliff to cure: plain association already gave 95.7
+  and 125.1 pkt/s. The accepted encoding gave 124.0 and 120.8 pkt/s with
+  0 and 1 stalls, i.e. it did not degrade Bluetooth there. Its second
+  baseline window is contaminated (see that run's `NOTE.txt`). Whether
+  patch 0005 restores healthy A2DP on an AP like Beanos is unknown. The
+  test is `coex-aba.sh -r off assoc-v3 off assoc off assoc-v3 off assoc off`
+  on the 0005 build.
+- **The slot table.** Every accepted command was TDMA-only (11 bytes). No
+  accepted command has carried the v1 slot-table TLV, so whether the
+  firmware also needs a different slot encoding is open (`fcxslots[0/1]`:
+  no SLOT report has arrived).
+- **Wi-Fi cost of PS-TDMA.** Ping RTT on the hotspot rose from 9.5 ms
+  (baseline) to 59.0 ms in the first accepted window. Two windows on one
+  AP are not a throughput measurement.
+- **Other firmware.** The accepted encoding is verified on 0.27.129.4
+  only; 0.27.125.0 was tested only with the v3 body (refused).
+
 ## Interpretation
 
 See `ROOT-CAUSE.md`. Raw telemetry: `data/coex_state-121snapshots.log.gz`

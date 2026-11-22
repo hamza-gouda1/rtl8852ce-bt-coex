@@ -1,0 +1,3 @@
+fmt=0 fver=-1 noslot=N | SET_CX_POLICY acks: ret0 x1 | lens: 11 | fw TDMA: type:2, rx_flow_ctrl:1, tx_pause:1 policy:1539
+fmt=3 fver=3 noslot=N | SET_CX_POLICY acks: ret3 x2 | lens: 14 | fw TDMA: type:2, rx_flow_ctrl:1, tx_pause:1 policy:1282
+fmt=0 fver=-1 noslot=N | SET_CX_POLICY acks: ret0 x3 | lens: 11 | fw TDMA: type:2, rx_flow_ctrl:0, tx_pause:0 policy:1282

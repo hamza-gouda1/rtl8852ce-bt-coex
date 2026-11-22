@@ -1,0 +1,12 @@
+Connected to xx:xx:xx:xx:xx:xx (on wlp108s0)
+	SSID: Beanos
+	freq: 2427.0
+	RX: 12427031 bytes (11443 packets)
+	TX: 1424755 bytes (6749 packets)
+	signal: -56 dBm
+	rx bitrate: 39.0 MBit/s MCS 10
+	tx bitrate: 19.5 MBit/s MCS 2
+	bss flags: short-preamble short-slot-time
+	dtim period: 1
+	beacon int: 100
+Power save: off

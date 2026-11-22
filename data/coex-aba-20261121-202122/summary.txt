@@ -1,0 +1,22 @@
+# coex-aba 20261121-202122  iface=wlp108s0 ssid=Beanos ps0=off dur=15s settle=5s
+# kernel 7.0.13-3-liquorix-amd64; rtw89_core otree-dbg-0003; reports(-r)=1; vendor probe: HCI command rejected: status 0x01 (Unknown Command)
+# Interface wlp108s0
+# 	ifindex 9
+# 	wdev 0x100000001
+# 	addr xx:xx:xx:xx:xx:xx
+# 	ssid Beanos
+# 	type managed
+# 	wiphy 1
+# 	channel 4 (2427 MHz), width: 20 MHz, center1: 2427 MHz
+# 	txpower 20.00 dBm
+# 	multicast TXQ:
+# 		qsz-byt	qsz-pkt	flows	drops	marks	overlmt	hashcol	tx-bytes	tx-packets
+# 		0	0	0	0	0	0	0	0		0
+# window | condition | packets | rate/s | stalls>50ms | starvation s | p95 | worst | ping loss/avg | ps | state
+01-off | off | 1007 | 67.1 | 0 | 0.0 | - | - | - | off |  | guard readbacks 0: none
+02-assoc | assoc | 53 | 3.5 | 31 | 13.5 | 1578.5 ms | 1901.6 ms | 0%/18.700ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) fver -1 | guard readbacks 1: 0 overlap 
+03-assoc-fver4 | assoc-fver4 | 62 | 4.1 | 29 | 13.8 | 2009.7 ms | 2065.7 ms | 2.66667%/15.588ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) fver 4 | guard readbacks 0: none
+04-assoc | assoc | 50 | 3.3 | 38 | 14.7 | 1144.9 ms | 1270.7 ms | 0%/13.674ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) fver -1 | guard readbacks 0: none
+05-assoc-fver4 | assoc-fver4 | 80 | 5.3 | 47 | 13.5 | 739.1 ms | 2109.6 ms | 0%/15.304ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) fver 4 | guard readbacks 1: 0 overlap 
+06-assoc | assoc | 63 | 4.2 | 39 | 13.7 | 1151.8 ms | 1301.7 ms | 0%/20.982ms | off | ignwl 0: HCI command rejected: status 0x01 (Unknown Command) fver -1 | guard readbacks 0: none
+07-off | off | 1022 | 68.1 | 0 | 0.0 | - | - | - | off |  | guard readbacks 0: none

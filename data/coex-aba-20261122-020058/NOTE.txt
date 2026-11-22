@@ -1,0 +1,10 @@
+NOT A CLIFF TEST - use for firmware state only.
+
+Recorded 2026-11-22 02:00 on the phone hotspot ("Hamza Gouda", ch 13,
+-28 dBm), not on the hostile AP. The audio stream changed after the
+reboot (521-byte ACL packets at ~115/s instead of 657-677 bytes at
+~67/s) and even the Wi-Fi-off windows had ~1 s gaps, so no window is a
+valid Bluetooth A/B. Valid content: the btc_info snapshots (first clean
+read with patch 0003): BT_FW_coex 7 (Match), live TDMA report enabled
+(rpt_map 0x77) reading type 0 while the driver commanded PAUTO_TDW1B1,
+NULL-STA 0 null frames sent; fver 4 in the v3 body made no difference.

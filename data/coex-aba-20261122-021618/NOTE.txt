@@ -1,0 +1,14 @@
+NOT A CLIFF TEST, AND WINDOW 05 IS CONTAMINATED.
+
+Recorded 2026-11-22 02:16 on the phone hotspot ("Hamza Gouda", ch 13),
+where plain association did not starve Bluetooth at all (95.7 and
+125.1 pkt/s), so the run cannot show whether the accepted TDMA encoding
+cures the cliff. btc_info snapshots were disabled by a misfiring guard
+(dmesg ring overflowed by debug logging; the guard now reads the
+journal). Window 05 ("assoc" baseline) received one ACCEPTED policy
+(ret0 x1) because the preceding off window left btc_tdma_fmt at 7 and
+the reconnect sent the policy in the accepted encoding; coex-aba.sh now
+sets the next window's encoding inside the off window. Valid content:
+firmware done-ack codes per window (stock encoding ret3 x39/x35, v7/ver4
+ret0 x5/x2) and that the accepted encoding did not degrade Bluetooth on
+this AP (124.0 and 120.8 pkt/s, 0-1 stalls).
