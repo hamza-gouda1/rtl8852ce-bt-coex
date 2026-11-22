@@ -3,10 +3,14 @@
 **Status — validated on one reference laptop.** Bluetooth A2DP audio plays
 cleanly while 2.4 GHz Wi-Fi is fully loaded and Wi-Fi is the only network link.
 
-The cause is strongly indicated by the initial telemetry. The workaround's
-combined AFH/AAC setup was validated on one laptop, while the controlled SBC
-rerun could not isolate the guard's effect. This document explains the setup,
-the measurements, and how to install, verify and remove it.
+The workaround's combined AFH/AAC setup was validated on one laptop, while
+the controlled SBC rerun could not isolate the guard's effect. This document
+explains the setup, the measurements, and how to install, verify and remove it.
+
+> **Scope.** Frequency avoidance does not address the Wi-Fi association
+> cliff (A2DP starved with zero live overlap). The firmware-level cause of
+> that, the refused TDMA policy command, and the driver patch for it (0005,
+> not yet measured against the cliff) are in [ROOT-CAUSE.md](ROOT-CAUSE.md).
 
 ---
 

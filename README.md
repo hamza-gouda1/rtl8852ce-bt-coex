@@ -11,10 +11,19 @@
 This repository documents a strongly indicated firmware coexistence problem,
 measurements from one ASUS laptop, and an AFH/AAC workaround validated on that laptop.
 
-The initial captures showed a firmware coexistence version mismatch, an empty
-Wi-Fi-side AFH report, and frequent audio delivery stalls. These observations
-strongly indicate a coordination problem. The workaround produced clean audio
-in the recorded single-laptop validation with Wi-Fi as the only network link.
+**Root cause found (2026-11-22):** the Wi-Fi firmware refuses every
+coexistence policy command the stock `rtw89` sends for RTL8852C (done-ack
+return code 3, 35 of 35 on two firmware versions), so time-division (TDMA)
+never runs and Bluetooth gets no protected air time. Patch 0005 sends the one
+encoding the firmware accepts, and the firmware then runs the commanded
+PS-TDMA. Whether that cures the measured A2DP cliff on a hostile AP is **not
+yet measured**. See [ROOT-CAUSE.md](docs/ROOT-CAUSE.md) and
+[the measurements](docs/MEASUREMENTS.md#why-time-division-never-ran-2026-11-22).
+The earlier "BT coex version 0" and empty-AFH-report findings were a driver
+report-parsing artifact (fixed by patch 0003).
+
+The AFH/AAC workaround produced clean audio in the recorded single-laptop
+validation with Wi-Fi as the only network link.
 
 The later controlled SBC rerun could not isolate the workaround's effect.
 Both host classifications resulted in live Bluetooth maps with zero measured
@@ -65,10 +74,12 @@ family) and:
 - Windows on the same hardware played the same audio clean
 
 Read `sudo cat /sys/kernel/debug/rtw89/btc_info` once the instrumented
-driver is loaded. `BT_FW_coex:0` and an empty `afh_map` match the Wi-Fi-side
-reports from the reference laptop. An HCI read is needed to measure the live
-Bluetooth link map. See [Contributing](CONTRIBUTING.md) for details on sharing
-a capture.
+driver is loaded. On the reference laptop the telling lines are
+`fcxtdma[4/3]` and a `[tdma_policy]` stuck at `type:0`. `BT_FW_coex:0` and an
+empty `afh_map` without patch 0003 are a parsing artifact, not a firmware
+fact. With the patch-0003 build, `sudo bash scripts/btc-h2c-ack-probe.sh 0:-1:N`
+shows whether your firmware refuses the policy command (`ret3`). See
+[Contributing](CONTRIBUTING.md) for details on sharing a capture.
 
 ## Results at a glance
 
@@ -77,7 +88,7 @@ a capture.
 | Audio delivery stalls > 50 ms | **488** |
 | Accumulated silence | **74 s (12.3% of wall time)** |
 | Worst single gap | 541 ms |
-| Wi-Fi→BT AFH map during entire capture | **empty** |
+| Wi-Fi→BT AFH map during entire capture | empty (parser artifact, see ROOT-CAUSE.md) |
 | Coexistence mailbox messages rejected | **~50%** (41,154 NACKs) |
 | HCI-level anomalies (disconnects, errors) | 0 |
 
@@ -89,25 +100,39 @@ The initial policy comparison used five 50-second phases.
 | BT-exclusive policy (`OFF_BT`) | **3.18** ✗ | 15.6 s | 366 ms |
 | PS-TDMA variant | **1.28** ✓ | 4.3 s | 128 ms |
 
-Selecting the BT-exclusive policy increased stalls, while the PS-TDMA variant
-reduced them. This supports further investigation of coexistence, but the
-policy comparison alone cannot establish RF collisions as the dominant cause.
+This comparison is no longer counted as evidence: the installed module turned
+out to lack the policy-override parameter the test wrote to, and the firmware
+refuses every policy command anyway (see [ROOT-CAUSE.md](docs/ROOT-CAUSE.md)).
 Full data and the controlled rerun are in [MEASUREMENTS.md](docs/MEASUREMENTS.md).
 
-## Indicated failure chain
+## Failure chain
 
 ```mermaid
 flowchart TD
-    A["Observed firmware coex mismatch"] --> B["Strongly indicated coordination problem"]
-    C["Empty Wi-Fi-side AFH reports and mailbox NACKs"] --> B
-    B -.-> D["Possible shared-band interference"]
-    D -.-> E["Observed A2DP delivery stalls"]
+    A["rtw89 encodes the 8852C TDMA policy as v3"] --> B["WL firmware refuses SET_CX_POLICY (ret 3), measured"]
+    B --> C["TDMA never runs: report type 0, 0 null frames, measured"]
+    C -.-> D["No protected BT air time on the shared antenna"]
+    D -.-> E["A2DP starvation while associated, measured; causal link to C not yet tested"]
 ```
 
 The measurements cover one laptop. Independent reports are needed to determine
 which other hardware and firmware combinations exhibit the same behavior.
 
 ## Known issues (reference laptop, 2026-11-20 boot)
+
+- **Patch 0001 without 0004 is unsafe across module reloads.** Its
+  root-level `/sys/kernel/debug/rtw89` dir is never removed, so after a
+  reload the new driver cannot create its own (`failed to create debugfs dir
+  (-17)`) and every read of the stale `btc_info` oopses the kernel (28 oopses
+  on 2026-11-21). Apply 0004; if it already happened, do not read the dir and
+  reboot.
+- **`swap-modules.sh` before 2026-11-22 never installed a rebuilt module**
+  when an out-of-tree build was already installed; it only reloaded. Measured
+  consequence: the 0002 policy knobs were not in the installed module.
+- **Distro firmware updates can replace an upstream Wi-Fi blob.** The
+  0.27.129.4 blob installed in `/lib/firmware/rtw89/` on 2026-09-17 was back
+  to the distro's 0.27.125.0 by 2026-11-21; `scripts/wifi-fw-override.sh`
+  uses `/lib/firmware/updates/` instead.
 
 - **Weak-signal beacon loss.** At −83 dBm / MCS 3 the link logged 144
   `CTRL-EVENT-BEACON-LOSS` and 10 disconnects (reason=4,
@@ -133,7 +158,8 @@ which other hardware and firmware combinations exhibit the same behavior.
 
 | Path | Contents |
 |---|---|
-| `patches/` | Two verified patches for the vanilla `rtw89` driver (7.0.13): **0001** enables the coexistence debugfs telemetry on kernels without `CONFIG_CFG80211_DEBUGFS` (liquorix et al.); **0002** adds live coex-policy tuning knobs (`/sys/module/rtw89_core/parameters/btc_policy_override`, `btc_w1_dur_ms`) |
+| `patches/` | Patches for the vanilla `rtw89` driver (7.0.13), applied in order: **0001** enables the coexistence debugfs telemetry on kernels without `CONFIG_CFG80211_DEBUGFS` (liquorix et al.); **0002** adds coex-policy tuning knobs (`btc_policy_override`, `btc_w1_dur_ms`); **0003** keeps parsing firmware reports after a length-mismatched one (fixes the "BT coex v0" artifact) and adds TDMA diagnostic knobs (`btc_rpt_wl_all`, `btc_tdma_fmt`, `btc_tdma_fver`, `btc_policy_no_slot`); **0004** removes the debugfs dir on unload (without it, any reload leaves a dir whose reads oops the kernel); **0005** sends the RTL8852C TDMA policy in the encoding the firmware accepts |
+| `scripts/coex-aba.sh` · `scripts/btc-h2c-ack-probe.sh` · `scripts/wifi-fw-override.sh` | A/B/A harness for the association cliff (ACL metric + btc_info + firmware done-acks per window); the firmware's accept/refuse codes for the coex policy command per TDMA encoding; run an upstream `rtw8852c_fw-2.bin` from `/lib/firmware/updates/` without touching the distro package |
 | `scripts/bt-afh-guard` + `scripts/hci-cmd.py` + `systemd/` | **The workaround (v1.1).** A hardened daemon that keeps the BT controller's AFH map in sync with the live Wi-Fi channel and width: every send is verified against the controller's Command Complete status, the live hop map is read back per link (`--status`), and a 30 s hold-down rides out Wi-Fi flaps. `hci-cmd.py` is a dependency-free verified HCI sender; `install.sh` warns on version drift |
 | `tests/` | Dependency-free test suite for the mask logic, the verified sender (replaying recorded controller output) and the hold-down state machine, run in CI |
 | `scripts/wifi-health-capture.sh` + `scripts/analyze-wifi-health.py` | Measure the Bluetooth → Wi-Fi direction: sample link health + A2DP state every 2 s, compare beacon loss / retries / disconnects while audio runs vs suspended |
@@ -144,9 +170,11 @@ which other hardware and firmware combinations exhibit the same behavior.
 | `docs/` | [`SOLUTION.md`](docs/SOLUTION.md) · [`ROOT-CAUSE.md`](docs/ROOT-CAUSE.md) · [`MEASUREMENTS.md`](docs/MEASUREMENTS.md) · [`USAGE.md`](docs/USAGE.md) |
 | `data/` | Raw telemetry: 121 coex-state snapshots, traffic log, stall tables |
 
-**Reproducibility guarantee:** applying the two patches to pristine 7.0.13
-sources produces files **byte-identical** to the instrumented driver the
-author ran for every measurement in this repository.
+**Reproducibility:** applying the patches in order to pristine 7.0.13
+sources produces `coex.c` and `debug.c` byte-identical to the builds used for
+the measurements. The builds also carry two identity markers outside the
+patches (an `OUT-OF-TREE BUILD` log line and `MODULE_VERSION("otree-dbg…")`
+in `core.c` / `rtw8852ce.c`).
 
 ## Quick start
 
@@ -262,10 +290,11 @@ The patches are 8852C-specific.
 
 <details>
 <summary><b>Why does Windows not have this problem?</b></summary>
-Realtek's Windows Wi-Fi and BT drivers are matched proprietary halves that
-complete the coexistence handshake. On Linux the halves are the open driver +
-published firmware, and the handshake reports version 0 vs the required 7.
-This repo documents that gap with card-level evidence rather than anecdotes.
+Not established. The Bluetooth and Wi-Fi firmware agree on the coexistence
+protocol on Linux too (v7 / v7 once patch 0003 parses the report). What fails
+on Linux is the driver's TDMA policy command, which the Wi-Fi firmware
+refuses; the Windows driver presumably sends the encoding the firmware
+accepts, but that has not been observed.
 </details>
 
 <details>
@@ -298,8 +327,11 @@ RTL8852C family.
 - [x] **Hold-down** so Wi-Fi flaps no longer drop the mask (v1.1)
 - [x] **Bluetooth → Wi-Fi health tooling** and an **AFH positive control** to test the causal claim (v1.1)
 - [x] **10-minute capture with the guard active** (2026-11-21): 1,099 stalls > 50 ms / 204.9 s starvation **with verified zero-overlap live maps** — overlap was not the bottleneck that night; the 488 comparison is confounded and no guard-vs-no-guard conclusion can be drawn (see [MEASUREMENTS.md](docs/MEASUREMENTS.md))
+- [x] **Root cause of the missing time-division** (2026-11-22): the WL firmware refuses every stock `SET_CX_POLICY` (ret 3, 35/35 on fw 0.27.125.0 and 0.27.129.4); patch 0005's encoding is accepted and the firmware runs the commanded PS-TDMA
+- [ ] **Measure patch 0005 against the association cliff** on a hostile AP: `coex-aba.sh -r off assoc-v3 off assoc off assoc-v3 off assoc off`
+- [ ] Check whether the slot-table TLV also needs a new encoding, and measure the Wi-Fi cost of PS-TDMA
 - [ ] Run the 3-condition Wi-Fi health protocol and the AFH positive control on hardware
-- [ ] Upstream submission to linux-wireless / BlueZ
+- [ ] Upstream submission to linux-wireless (patches 0003's parser fix, 0005) once the cliff measurement is in
 
 ## Contributing
 

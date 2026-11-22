@@ -5,17 +5,20 @@ haven't seen yet**.
 
 ## The gold: `btc_info` dumps
 
-If you have an RTL8852CE (or 8852B/8851B — the handshake gap may be
-family-wide), build patch 0001 against your kernel source and post:
+If you have an RTL8852CE (or 8852B/8851B — the policy-encoding problem may
+be family-wide), build patches 0001-0004 against your kernel source and
+post:
 
 ```bash
 sudo cat /sys/kernel/debug/rtw89/btc_info > btc_info-<laptop-model>.txt
+sudo bash scripts/btc-h2c-ack-probe.sh 0:-1:N 7:4:N
 ```
 
-Two things matter per dump: the `BT_FW_coex:` line (does your BT firmware
-report coex version 0 too?) and the `afh_map:` line (empty or populated?).
-Attach it to an issue with your laptop model, kernel version, and
-`linux-firmware` package version.
+What matters: the `WL_FW:` and `fcxtdma[x/y]` values, the `[tdma_policy]`
+line, and whether the probe shows `ret3` for the stock encoding and `ret0`
+for the v7/version-4 one. (`BT_FW_coex:0` and an empty `afh_map` without
+patch 0003 are a parsing artifact.) Attach it to an issue with your laptop
+model, kernel version, and `linux-firmware` package version.
 
 ## Bug reports
 

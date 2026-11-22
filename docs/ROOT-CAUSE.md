@@ -1,4 +1,11 @@
-# Strongly Indicated Cause — RTL8852CE Firmware Coexistence
+# Root Cause — RTL8852CE Firmware Coexistence
+
+**Status (2026-11-22).** The failing link is identified and measured: the
+Wi-Fi firmware refuses every coexistence policy command the stock rtw89
+sends for RTL8852C, so time-division (TDMA) never runs. Patch 0005 sends the
+one encoding the firmware accepts, and the firmware then runs the commanded
+TDMA. Whether that cures the measured A2DP cliff on a hostile AP is **not
+yet measured**. Evidence: [MEASUREMENTS.md](MEASUREMENTS.md#why-time-division-never-ran-2026-11-22).
 
 ## Hardware topology
 
@@ -17,24 +24,49 @@ and mount anyway; the result is `/sys/kernel/debug/rtw89/btc_info`, a full dump
 of the coexistence engine: protocol versions, link state, TDMA slot tables,
 mailbox statistics, AFH maps.
 
-## Observations and indicated failure chain
+## The failure chain, as measured on 2026-11-22
 
-1. **Protocol version mismatch is reported.** The BTC driver wants BT coex protocol v7
-   (`bt_desired: 7`). The BT firmware (upstream `rtl_bt/rtl8852cu_fw_v2`,
-   verified byte-identical to linux-firmware HEAD) reports version **0**.
-   Observed continuously across a 10-minute capture (121 snapshots).
-2. **Control H2Cs unsupported.** The feature negotiation table shows the Wi-Fi
-   firmware answering 0 (unsupported) for `fcxslots, fcxcysta, fcxstep,
-   fcxnullsta, fcxmreg, fcxbtver, fcxbtscan, fcxbtafh, fcxbtdevinfo` —
-   everything except the passive BT-report channel (`fcxbtcrpt`, works) and the
-   TDMA channel (`fcxtdma`, version-mismatched: firmware speaks v4, driver
-   composes v3).
-3. **The Wi-Fi-side AFH report stays empty.** This suggests a failed channel
-   coordination path. The report alone does not determine the Bluetooth
-   controller's live hop map, which needs an independent HCI read.
-4. **The mailbox half-works.** A2DP-related mailbox messages accumulate NACKs
-   at a ~50% rate during playback (41,154 NACKs / 10 min), plus recurring
-   `len-mismatch` errors in the coex DM.
+1. **The firmware refuses the policy command.** Every `SET_CX_POLICY` H2C
+   (class 0x10, func 3) the stock driver sends is answered with done-ack
+   return code 3: 17 of 17 on WL firmware 0.27.125.0 and 18 of 18 on
+   0.27.129.4, across three policies and both command sizes. In the same
+   windows every other H2C (`SET_REPORT_EN` included) returned 0.
+2. **So TDMA never runs.** With the firmware TDMA report enabled, it reads
+   `type:0, rx_flow_ctrl:0` in 14 of 14 snapshots while the driver commands
+   PS-TDMA, and the NULL-STA report shows 0 null frames sent. Coexistence on
+   the shared antenna is left to per-packet PTA arbitration, with nothing
+   reserving air time for Bluetooth or holding the AP's downlink.
+3. **The cause is the encoding.** rtw89 encodes the 8852C TDMA policy as v3
+   (2-byte TLV header, version-prefixed 12-byte body). The firmware reports
+   its TDMA struct as version 4 and accepts only the 3-byte TLV header with a
+   version byte of 4 and the bare 8-byte struct (two independent sweeps; the
+   firmware report then follows the commanded policy field by field). Patch
+   0005 makes that the driver default.
+4. **Not yet shown:** that running TDMA restores A2DP on the hostile AP where
+   the cliff was measured, whether the slot-table TLV also needs a new
+   encoding (no accepted command has carried one), and the Wi-Fi cost.
+
+## Earlier observations, superseded
+
+These came from btc_info dumps before patch 0003 and are kept for the
+record, with what they turned out to mean:
+
+- *"BT firmware reports coex version 0 (desired 7)"* and *"control H2Cs
+  unsupported"* (`fcxbtver[0/1]`, `fcxbtafh[0/2]`, ...): a driver parsing
+  artifact. Every MREG report has the wrong length (`len-mismatch: 0x80`)
+  and `_parse_btc_report()` discarded every report behind it in the same
+  C2H. With patch 0003 the dump reads `BT_FW_coex:7 (Match)`,
+  `fcxbtver[1/1]`, `fcxbtafh[2/2]`. The value is only displayed, never acted
+  on. The BT-WL firmware link itself works (BT info reports arrive, mailbox
+  `send_fail:0`).
+- *"The Wi-Fi-side AFH report stays empty"*: the same dropped BT_AFH report;
+  with patch 0003 the map is populated.
+- *"TDMA version mismatch, firmware v4 vs driver v3"* (`fcxtdma[4/3]`): this
+  one was real and is the root cause above. The all-zero TDMA in the old
+  dumps, however, was a stale init value: the TDMA report was never enabled
+  on this chip before `btc_rpt_wl_all`.
+- *"~50% of A2DP mailbox messages NACKed"*: still observed; its meaning is
+  not established.
 
 ## Why audio stutters
 
@@ -44,10 +76,13 @@ measure transport timing, rather than directly measuring audible silence or
 RF collisions.
 
 Selecting the BT-exclusive policy increased the stall rate from 1.68 to 3.18
-per second, while a PS-TDMA variant reduced it to 1.28. Combined with the
-reported firmware mismatch and mailbox failures, this strongly indicates a
-coexistence coordination problem. The experiment cannot establish that a
-particular interference mechanism dominates.
+per second, while a PS-TDMA variant reduced it to 1.28. That comparison can
+no longer be counted as evidence: the module installed since 2026-09-17
+19:14 has no `btc_policy_override` parameter (the 0002 build was never
+copied in by the old `swap-modules.sh`), the test script ignored write
+errors, and the September journal is gone. And since the firmware refuses
+every policy command (above), no policy choice could have reached the
+firmware's TDMA anyway.
 
 The [controlled SBC rerun](MEASUREMENTS.md#controlled-sbc-rerun-2026-11-08)
 kept the codec and requested load fixed, but both classifications already had

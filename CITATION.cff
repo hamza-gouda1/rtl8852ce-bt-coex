@@ -13,9 +13,11 @@ license: GPL-2.0-only
 repository-code: "https://github.com/hamza-gouda1/rtl8852ce-bt-coex"
 abstract: >-
   Instrumented rtw89 driver patches, a correlated capture harness, and
-  repair tooling for the Realtek RTL8852CE combo card on Linux. Firmware
-  version mismatch, an empty Wi-Fi-side AFH report and rejected mailbox
-  messages on one ASUS laptop strongly indicate a coexistence problem.
+  repair tooling for the Realtek RTL8852CE combo card on Linux. On one ASUS
+  laptop the Wi-Fi firmware refuses every coexistence policy command the
+  stock rtw89 sends (so time-division never runs); a driver patch sends the
+  encoding the firmware accepts and the firmware then runs the commanded
+  TDMA. Its effect on the measured A2DP cliff is not yet measured.
   The toolkit includes a direct-HCI AFH workaround, live policy tuning,
   verified sends, live-map readback, a hold-down against Wi-Fi flaps,
   measurement tooling for the Bluetooth-to-Wi-Fi direction and an AFH

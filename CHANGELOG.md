@@ -5,7 +5,33 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Found
+- Root cause of the missing time-division on RTL8852C: the Wi-Fi firmware
+  refuses every stock `SET_CX_POLICY` H2C (done-ack ret 3; 17/17 on
+  0.27.125.0, 18/18 on 0.27.129.4); only the v7 TLV header with version 4
+  is accepted. The earlier "BT coex v0" finding was a report-parser
+  artifact. Effect on the A2DP cliff not yet measured.
+
 ### Added
+- `patches/0003`: keep parsing firmware reports after a length-mismatched
+  one; TDMA diagnostic knobs (`btc_rpt_wl_all`, `btc_tdma_fmt`,
+  `btc_tdma_fver`, `btc_policy_no_slot`); `patches/Makefile` now builds
+  with `CONFIG_RTW89_DEBUGMSG`.
+- `patches/0005`: send the RTL8852C TDMA policy in the accepted encoding.
+- `scripts/coex-aba.sh`: A/B/A harness for the association cliff, with
+  btc_info, ping, guard journal and firmware done-acks per window.
+- `scripts/btc-h2c-ack-probe.sh`: firmware accept/refuse codes for the
+  coex policy command per TDMA encoding.
+- `scripts/wifi-fw-override.sh`: run an upstream `rtw8852c_fw-2.bin` from
+  `/lib/firmware/updates/`.
+
+### Fixed
+- `patches/0004`: patch 0001 never removed its root-level debugfs dir, so
+  any module reload left a dir whose reads oopsed the kernel.
+- `swap-modules.sh` only reloaded when an out-of-tree build was installed,
+  so rebuilt modules were never installed; it now copies changed modules,
+  takes the build and work directories as arguments, and refuses a debugfs
+  dir that this load did not create.
 - `scripts/analyze-stalls.sh`: scores a capture against the 488-stall
   baseline metric (gaps > 50 ms of the busiest ACL TX handle), reading both
   decoded-btmon text and the native recorder format; includes accumulated
