@@ -20,6 +20,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   deauthenticated every 8-9 s by a campus AP. The PS-TDMA variants
   delivered 98-100% on 2.4 GHz under load with the link up.
 
+- Mainline Linux v7.3+ (since v7.3-rc1) has an RTL8852C ver_defs entry for
+  firmware 0.27.97+ with `.fcxtdma = 4` and `.fcxslots = 2`: the encodings
+  found accepted here. Its idle A2DP policy is still `AUTO_TD20B1`
+  (source reading of rtw-next, 2026-11-23; not run).
+
 ### Added
 - `patches/0003`: keep parsing firmware reports after a length-mismatched
   one; TDMA diagnostic knobs (`btc_rpt_wl_all`, `btc_tdma_fmt`,
