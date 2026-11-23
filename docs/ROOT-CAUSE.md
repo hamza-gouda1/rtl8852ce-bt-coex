@@ -37,7 +37,10 @@ mailbox statistics, AFH maps.
    (class 0x10, func 3) the stock driver sends is answered with done-ack
    return code 3: 17 of 17 on WL firmware 0.27.125.0 and 18 of 18 on
    0.27.129.4, across three policies and both command sizes. In the same
-   windows every other H2C (`SET_REPORT_EN` included) returned 0.
+   windows every other H2C sent (`SET_REPORT_EN` included) returned 0.
+   The whole-table `SET_SLOT_TABLE` (func 1), sent only at init, is
+   refused as well (37 of 37 on 23 Nov), so no driver slot table ever
+   reaches the firmware.
 2. **So TDMA never runs.** With the firmware TDMA report enabled, it reads
    `type:0, rx_flow_ctrl:0` in 14 of 14 snapshots while the driver commands
    PS-TDMA, and the NULL-STA report shows 0 null frames sent. Coexistence on
@@ -65,9 +68,10 @@ mailbox statistics, AFH maps.
    carried, ping 60-101 ms, no link events. Without load, a phone hotspot
    gave stock 68% / 90% and patch 0005 100% / 100%.
 6. **Not yet shown:** patch 0006 as a build and on the AP that dropped the
-   station; the original hostile AP itself; whether the slot-table TLV also
-   needs a new encoding (policy commands that most likely carry it are
-   still refused).
+   station; the original hostile AP itself. The slot table is still
+   refused in the stock encoding; version 2 with the 3-byte header is
+   accepted, but its field order is not known, so the firmware keeps
+   running its own slot defaults (A2DP measured 98-100% with them).
 
 ## Earlier observations, superseded
 

@@ -1,0 +1,12 @@
+SLOT FIELD-ORDER A/B (VERSION 2) - INCONCLUSIVE.
+
+2026-11-23 12:19, build otree-dbg-0007, WL FW 0.27.129.4, campus AP 2.4 GHz
+ch 9 (-58 dBm, 26 Mbit/s TX rate), link held up, 10 Mbit/s UDP load,
+30 s per step. 7:2:N = version 2 with fields {dur, cxtbl, cxtype} (v1
+order); 7:2:Y = {dur, cxtype, cxtbl} (v7 order). Every re-send ret 0.
+A2DP 65.1 kB/s (100%) in all four steps. Load carried 646 / 1213 kB/s (v1
+order) and 1388 / 1298 kB/s (v7 order); ping 253 / 102 ms and 177 / 504 ms.
+Step 04 includes a roam to another BSSID of the same SSID at 12:21:40
+(2 link events, 18% ping loss) and is contaminated. The first pair's
+throughput gap did not repeat, so the order is not determined. Wi-Fi was
+restarted afterwards so the firmware dropped the accepted table.

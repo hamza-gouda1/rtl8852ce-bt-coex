@@ -1,0 +1,13 @@
+01 fmt=1 fver=-1 order7=N | 12B:ret3 x4  216B:ret3 x1  
+02 fmt=7 fver=-1 order7=N | 12B:ret3 x2  165B:ret3 x1  32B:ret3 x2  
+03 fmt=7 fver=7 order7=N | 12B:ret3 x4  165B:ret3 x1  
+04 fmt=7 fver=7 order7=Y | 165B:ret3 x1  
+05 fmt=7 fver=4 order7=N | 165B:ret3 x1  
+06 fmt=7 fver=4 order7=Y | 12B:ret3 x2  165B:ret3 x1  
+07 fmt=1 fver=7 order7=N | 216B:ret3 x1  
+08 fmt=1 fver=4 order7=N | 216B:ret3 x1  
+09 fmt=7 fver=2 order7=N | 12B:ret0 x3  165B:ret0 x1  
+10 fmt=7 fver=3 order7=N | 12B:ret3 x3  165B:ret3 x1  
+11 fmt=7 fver=5 order7=N | 165B:ret3 x1  
+12 fmt=7 fver=6 order7=N | 165B:ret3 x1  
+13 fmt=1 fver=-1 order7=N | 216B:ret3 x1  

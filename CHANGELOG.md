@@ -26,8 +26,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `btc_tdma_fver`, `btc_policy_no_slot`); `patches/Makefile` now builds
   with `CONFIG_RTW89_DEBUGMSG`.
 - `patches/0005`: send the RTL8852C TDMA policy in the accepted encoding.
-- `patches/0006`: use `PAUTO_TD50B1` for A2DP while Wi-Fi is idle (built;
-  not yet verified as a build on the AP that dropped the station).
+- `patches/0006`: use `PAUTO_TD50B1` for A2DP while Wi-Fi is idle (the
+  build selects it, verified by firmware readback; not yet verified on the
+  AP that dropped the station).
+- `patches/0007` (diagnostic): slot-table TLV knobs. Only the 3-byte
+  header with version 2 is accepted; `SET_SLOT_TABLE` is refused too.
+- `scripts/btc-slot-probe.sh`, `scripts/btc-slot-ab.sh`: slot-TLV accept
+  sweep and an effect A/B on a link held up; `scripts/link-soak.sh`:
+  policies compared by link loss without radio toggling.
 - `scripts/coex-aba.sh`: A/B/A harness for the association cliff, with
   btc_info, ping, guard journal and firmware done-acks per window;
   `-l down|udp` loads Wi-Fi (parallel downloads or a UDP flood to the

@@ -1,0 +1,11 @@
+# btc-slot-ab 2026-11-23 12:19:30 dur=30s load=10Mbit/s rtw89_core otree-dbg-0007
+# 	SSID: campus-AP
+# 	freq: 2452.0
+# 	signal: -58 dBm
+# 	rx bitrate: 48.0 MBit/s
+# 	tx bitrate: 26.0 MBit/s MCS 9
+# step | fw acks for the re-send | A2DP kB/s | ACL packets | load kB/s | ping | link events
+01 7:2:N | ret0 x1 | 65.1 | 3750 | 646 | 0%/252.828ms | 0
+02 7:2:Y | ret0 x3 | 65.1 | 3750 | 1388 | 0%/177.411ms | 0
+03 7:2:N | ret0 x2 | 65.1 | 3753 | 1213 | 0%/102.314ms | 0
+04 7:2:Y | ret0 x1 | 65.1 | 3750 | 1298 | 18.3333%/504.439ms | 2

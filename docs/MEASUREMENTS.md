@@ -425,6 +425,34 @@ campus AP on 2.4 GHz ch 9 (2452 MHz, -49..-54 dBm), no load.
   no-handshake policy while connecting, which patch 0005 does with
   `AUTO_TDW1B1`.
 
+### The slot table (23 Nov)
+
+Build otree-dbg-0007 (0006 plus slot-TLV knobs, patch 0007; defaults
+unchanged), WL FW 0.27.129.4, campus AP 2.4 GHz ch 9, A2DP playing.
+
+- **The refused policy commands are the slot TLVs.** Pairing each
+  `SET_CX_POLICY` length with its done-ack (`scripts/btc-slot-probe.sh`):
+  in the stock layout (a 2-byte TLV per slot, version 1) single-slot
+  commands (12 B) and the full table (216 B) are refused; TDMA-only
+  commands (11 B) are accepted.
+- **`SET_SLOT_TABLE` is refused too.** The whole table the driver sends at
+  every init (func 1) came back ret 3 in 37 of 37 cases on this boot. The
+  stock driver therefore never gets a slot table into this firmware; TDMA
+  runs on the firmware's own slot defaults. (This corrects the earlier
+  "every other H2C returned 0", which held for the windows measured then,
+  where no `SET_SLOT_TABLE` was sent.)
+- **One encoding is accepted:** a single TLV with the 3-byte header
+  `{type, ver, len}` and **version 2** (12 B x3 and 165 B, ret 0). The
+  same header with versions 1, 3, 4, 5, 6 and 7, and the stock layout with
+  versions 4 and 7, are refused.
+- **Its field order is not determined.** Version 2 is accepted with either
+  `{dur, cxtbl, cxtype}` or `{dur, cxtype, cxtbl}`. A 4-step A/B with the
+  link held up under a 10 Mbit/s load (`scripts/btc-slot-ab.sh`) gave
+  A2DP 100% in every step; the load carried (646 / 1213 vs 1388 / 1298
+  kB/s) did not separate the orders, and one step included a roam. Sending
+  a table whose fields the firmware reads in the wrong order could install
+  wrong coexistence tables, so no slot encoding change is proposed.
+
 ### Not yet measured
 
 - **Patch 0006 on the AP that deauthenticated the station.** The campus
@@ -441,12 +469,14 @@ campus AP on 2.4 GHz ch 9 (2452 MHz, -49..-54 dBm), no load.
   so the AP is slow to authenticate anyway. Not separated.
 - **The original hostile AP (Beanos).** The load runs reproduce a cliff as
   deep as it, on three APs, but not that AP itself.
-- **The slot table.** Every accepted command was TDMA-only (11 bytes);
-  about 28-32 policy commands per patch-0005 window are still refused,
-  most likely slot-table updates in the v1 encoding, so the firmware
-  probably runs TDMA with its own slot tables. Not verified. Next step:
-  `btc-h2c-ack-probe.sh -d 15 0:-1:N` on the 0005 build, which logs the
-  lengths.
+- **The slot table: encoding found, meaning not.** Measured 23 Nov (see
+  "The slot table" above): the refused commands are the slot TLVs, and
+  `SET_SLOT_TABLE` is refused too, so the firmware runs its own slot
+  defaults. Version 2 with a 3-byte header is accepted; which field order
+  it means, and whether sending the driver's slots helps at all (A2DP was
+  already 100% with the firmware defaults in every PS-TDMA window), is
+  not determined. Patch 0007 is diagnostic only; no slot encoding change
+  is proposed.
 - **Wi-Fi capacity under PS-TDMA.** A 25 Mbit/s transmit load was carried
   (2.6-3.3 MB/s) with ping 60-101 ms; the maximum throughput and receive
   direction were not measured (large downloads were blocked on campus).
