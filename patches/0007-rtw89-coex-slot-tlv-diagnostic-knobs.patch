@@ -1,0 +1,134 @@
+From: Hamza Gouda <hraafat357@gmail.com>
+Subject: [PATCH] rtw89: coex: add slot-table TLV diagnostic knobs
+
+Diagnostic only; defaults leave the driver's behaviour unchanged.
+
+On RTL8852C (WL FW 0.27.125.0 / 0.27.129.4) every SET_CX_POLICY that
+carries slot TLVs is refused (done-ack ret 3), as is every SET_SLOT_TABLE,
+so the firmware runs TDMA with its own slot table. Add module parameters
+to re-encode the slot TLVs in SET_CX_POLICY:
+
+  btc_slot_fmt     0 = per chip, 1 = one 2-byte-header TLV per slot,
+                   7 = one 3-byte-header TLV for all slots
+  btc_slot_fver    version byte (-1 = btc_ver::fcxslots)
+  btc_slot_order7  send each slot as {dur, cxtype, cxtbl}
+
+Any change forces every slot to be re-sent with the next policy. Measured
+2026-11-23 on 0.27.129.4: only btc_slot_fmt=7 btc_slot_fver=2 is accepted
+(ret 0, 12- and 165-byte commands); the field order that version means
+is not determined.
+
+--- a/drivers/net/wireless/realtek/rtw89/coex.c
++++ b/drivers/net/wireless/realtek/rtw89/coex.c
+@@ -2244,6 +2244,44 @@
+ 
+ static bool _btc_policy_no_slot;
+ module_param_named(btc_policy_no_slot, _btc_policy_no_slot, bool, 0644);
++
++/*
++ * Slot-table TLV diagnostics: the firmware refuses SET_CX_POLICY commands
++ * that carry slot TLVs. These knobs re-encode them; any change forces all
++ * slots to be re-sent with the next policy.
++ */
++static int _btc_slot_fmt;
++static int _btc_slot_fmt_sent;
++module_param_named(btc_slot_fmt, _btc_slot_fmt, int, 0644);
++MODULE_PARM_DESC(btc_slot_fmt,
++		 "Slot TLV layout: 0 = per chip, 1 = one 2-byte-header TLV per slot, 7 = one 3-byte-header TLV for all slots");
++
++static int _btc_slot_fver = -1;
++static int _btc_slot_fver_sent = -1;
++module_param_named(btc_slot_fver, _btc_slot_fver, int, 0644);
++MODULE_PARM_DESC(btc_slot_fver, "Slot TLV version byte (-1 = btc_ver::fcxslots)");
++
++static bool _btc_slot_order7;
++static bool _btc_slot_order7_sent;
++module_param_named(btc_slot_order7, _btc_slot_order7, bool, 0644);
++MODULE_PARM_DESC(btc_slot_order7,
++		 "Send each slot as {dur, cxtype, cxtbl} (v7 field order) instead of {dur, cxtbl, cxtype}");
++
++/* dm->slot holds v1-ordered slots on fcxslots 1 chips; reorder on request */
++static void _btc_slot_body(struct rtw89_btc *btc, u8 i, void *dst)
++{
++	const struct rtw89_btc_fbtc_slot *s1 = &btc->dm.slot.v1[i];
++	struct rtw89_btc_fbtc_slot_v7 s7;
++
++	if (!_btc_slot_order7 || btc->ver->fcxslots == 7) {
++		memcpy(dst, &btc->dm.slot.v1[i], sizeof(s7));
++		return;
++	}
++	s7.dur = s1->dur;
++	s7.cxtype = s1->cxtype;
++	s7.cxtbl = s1->cxtbl;
++	memcpy(dst, &s7, sizeof(s7));
++}
+ MODULE_PARM_DESC(btc_policy_no_slot,
+ 		 "Leave the slot-table TLV out of SET_CX_POLICY (Y/N), to test the TDMA TLV alone");
+ 
+@@ -2334,9 +2372,9 @@
+ 		tlv->type = CXPOLICY_SLOT;
+ 		tlv->len = sizeof(*v);
+ 
+-		v->fver = btc->ver->fcxslots;
++		v->fver = _btc_slot_fver >= 0 ? (u8)_btc_slot_fver : btc->ver->fcxslots;
+ 		v->sid = i;
+-		v->slot = dm->slot.v1[i];
++		_btc_slot_body(btc, i, &v->slot);
+ 
+ 		rtw89_debug(rtwdev, RTW89_DBG_BTC,
+ 			    "[BTC], %s(): slot-%d: dur=%d, table=0x%08x, type=%d\n",
+@@ -2378,7 +2416,7 @@
+ 
+ 			tlv = (struct rtw89_btc_btf_tlv_v7 *)&btc->policy[len];
+ 			tlv->type = CXPOLICY_SLOT;
+-			tlv->ver = btc->ver->fcxslots;
++			tlv->ver = _btc_slot_fver >= 0 ? (u8)_btc_slot_fver : btc->ver->fcxslots;
+ 			tlv->len = sizeof(dm->slot.v7[0]) + BTC_TLV_SLOT_ID_LEN_V7;
+ 			len += BTC_TLV_HDR_LEN_V7;
+ 		}
+@@ -2390,8 +2428,7 @@
+ 		}
+ 
+ 		btc->policy[len] = i; /* slot-id */
+-		memcpy(&btc->policy[len + 1], &dm->slot.v7[i],
+-		       sizeof(dm->slot.v7[0]));
++		_btc_slot_body(btc, i, &btc->policy[len + 1]);
+ 		len += tlv->len;
+ 
+ 		rtw89_debug(rtwdev, RTW89_DBG_BTC,
+@@ -2411,14 +2448,32 @@
+ static void _append_slot(struct rtw89_dev *rtwdev)
+ {
+ 	struct rtw89_btc *btc = &rtwdev->btc;
++	bool force = btc->update_policy_force;
++	int fmt = (_btc_slot_fmt == 1 || _btc_slot_fmt == 7) ? _btc_slot_fmt :
++		  (btc->ver->fcxslots == 7 ? 7 : 1);
+ 
+ 	if (_btc_policy_no_slot)
+ 		return;
+ 
+-	if (btc->ver->fcxslots == 7)
++	if (_btc_slot_fmt != _btc_slot_fmt_sent ||
++	    _btc_slot_fver != _btc_slot_fver_sent ||
++	    _btc_slot_order7 != _btc_slot_order7_sent) {
++		btc->update_policy_force = true;
++		_btc_slot_fmt_sent = _btc_slot_fmt;
++		_btc_slot_fver_sent = _btc_slot_fver;
++		_btc_slot_order7_sent = _btc_slot_order7;
++	}
++
++	rtw89_debug(rtwdev, RTW89_DBG_BTC,
++		    "[BTC], %s(): slot fmt %d fver %d order7 %d\n", __func__,
++		    fmt, _btc_slot_fver, _btc_slot_order7);
++
++	if (fmt == 7)
+ 		_append_slot_v7(rtwdev);
+ 	else
+ 		_append_slot_v1(rtwdev);
++
++	btc->update_policy_force = force;
+ }
+ 
+ static u32 rtw89_btc_fw_rpt_ver(struct rtw89_dev *rtwdev, u32 rpt_map)
+-- 
+Signed-off-by: Hamza Gouda <hraafat357@gmail.com>
