@@ -1,0 +1,15 @@
+CAMPUS AP 2.4 GHz ch 9, NO LOAD, 0006 BUILD vs FORCED OLD IDLE POLICY.
+RUN STOPPED IN WINDOW 06.
+
+2026-11-23 11:41, campus AP on 2.4 GHz ch 9 (2452 MHz, -51 dBm), build
+otree-dbg-0006, WL FW 0.27.129.4, guard active, no load.
+02 assoc-td20 (AUTO_TD20B1 forced, 1282, rx_flow_ctrl 0): 65.1 kB/s, 0
+stalls, ping 15 ms, 0 link events.
+04 assoc (0006 default): 65.2 kB/s, 0 stalls, ping 43 ms, 0 link events;
+firmware readback ends at PAUTO_TD50B1 (1536, rx_flow_ctrl 1) - the first
+check that the 0006 build itself selects the PS-TDMA idle policy.
+06 assoc-td20: no re-association within 40 s, run stopped. Both td20
+reconnects hit authentication timeouts (11:41:49, 11:42:11; 11:43:43,
+11:45:31, 11:45:42); the 0006 reconnect (11:43:00) did not. One sample
+each, and with the override the no-handshake policy also runs while
+connecting, which plain patch 0005 does with AUTO_TDW1B1 instead.

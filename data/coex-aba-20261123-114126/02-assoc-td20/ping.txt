@@ -1,0 +1,5 @@
+PING 10.10.64.1 (10.10.64.1) from 10.10.107.201 wlp108s0: 56(84) bytes of data.
+
+--- 10.10.64.1 ping statistics ---
+75 packets transmitted, 75 received, 0% packet loss, time 14859ms
+rtt min/avg/max/mdev = 1.165/14.962/121.782/19.406 ms

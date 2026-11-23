@@ -1,0 +1,17 @@
+STEADY-LINK SOAK, CAMPUS AP 2.4 GHz ch 9 - THIS AP TOLERATES THE OLD IDLE POLICY.
+
+2026-11-23 11:53, campus AP on 2.4 GHz ch 9 (2452 MHz, -49 dBm), build
+otree-dbg-0006, WL FW 0.27.129.4, movie playing over A2DP (resumed 11:52,
+checked RUNNING / "Playing" just before the run). Four 90 s blocks with the
+link held up (no radio toggling): AUTO_TD20B1 forced (1282, the idle policy
+before patch 0006) and the driver's own choice (-1), twice each.
+Result: 0 link events in all four blocks; ping 20-30 ms, 0% loss. This AP
+does not reproduce the 8-9 s deauthentication seen on the 22 Nov campus
+channel-6 AP, so it cannot test patch 0006's fix.
+
+The "INVALID (audio not streaming)" labels and "A2DP packets -1" are a bug
+in the first version of the soak script (its capture file was outside the
+cwd, which hci-acl-capture.py refuses), not a measurement: the firmware
+readback shows the A2DP-only policies (1282, 1539) in every block. Fixed in
+scripts/link-soak.sh. With the driver's own choice the policy was
+PAUTO_TDW1B1 (1539) because the 2 Hz ping rates Wi-Fi busy.

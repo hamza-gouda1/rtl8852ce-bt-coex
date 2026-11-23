@@ -401,6 +401,30 @@ with 0 stalls and the full load in both loaded windows. It is built but
 **not yet verified as a build**: every PS-TDMA number above comes from
 the 0005 build with the policy forced at runtime.
 
+### Patch 0006 build on 2.4 GHz (23 Nov, campus AP ch 9)
+
+Build otree-dbg-0006 (patches 0001-0006), WL FW 0.27.129.4, a different
+campus AP on 2.4 GHz ch 9 (2452 MHz, -49..-54 dBm), no load.
+
+- **The build selects the PS-TDMA idle policy.** In the 0006-default
+  window of `coex-aba.sh -r off assoc-td20 off assoc off assoc-td20 off`
+  the firmware readback ends at `PAUTO_TD50B1` (1536, rx flow ctrl 1);
+  delivery 65.2 kB/s (100%), 0 stalls, ping 43 ms, 0 link events. Until
+  now this policy had only been forced at runtime.
+- **This AP tolerates the old idle policy while associated.** With
+  `AUTO_TD20B1` forced (`assoc-td20`, 1282, what patch 0005 runs when
+  Wi-Fi is idle): 65.1 kB/s, ping 15 ms, 0 link events in the window, and
+  0 link events in two 90 s steady-link blocks of `scripts/link-soak.sh`
+  (ping 20-30 ms, 0% loss), next to two blocks with the driver's own
+  choice (also 0). So this AP does not reproduce the 22 Nov
+  deauthentication and cannot test 0006's fix.
+- **Reconnecting under the old policy struggled.** Both reconnects with
+  1282 forced hit authentication timeouts and the second did not
+  re-associate within 40 s (run stopped); the one 0006 reconnect
+  succeeded first time. One sample each; the override also applies the
+  no-handshake policy while connecting, which patch 0005 does with
+  `AUTO_TDW1B1`.
+
 ### Not yet measured
 
 - **Patch 0006 on the AP that deauthenticated the station.** The campus
