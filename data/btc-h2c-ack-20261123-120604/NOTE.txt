@@ -1,0 +1,18 @@
+FIRMWARE 0.27.125.0 (DISTRO) ACCEPTS THE PATCHED TDMA ENCODING.
+
+2026-11-23 12:06, build otree-dbg-0006, WL FW 0.27.125.0 (the distro blob:
+upstream override removed and driver reloaded at 12:05:38; the override
+was reinstalled and the driver reloaded again at 12:07:08 after the probe).
+Wi-Fi associated on 5 GHz (action WL_5G, policy OFF_EQ0), A2DP playing.
+
+Steps (btc-h2c-ack-probe.sh -d 15 0:-1:N 3:3:N 7:4:Y 0:-1:N):
+  stock v3 encoding, fver 3 (3:3:N):   14 B, ret 3 (refused)
+  v7 header, version 4, no slot (7:4:Y): 11 B, ret 0 (accepted)
+  build default (0:-1:N, last step):   11 B, ret 0 (accepted)
+The first 0:-1:N step sent no policy (no change to force a re-send).
+Its per-step btc/kernel files share a name with the last step and were
+overwritten by it, so they belong to the last step.
+
+Limit: on 5 GHz the commanded TDMA is type 0 (off), so the firmware report
+cannot show it switching TDMA on; acceptance of a TDMA-on command on
+0.27.125.0 was not observed (on 0.27.129.4 it was, 22 Nov).

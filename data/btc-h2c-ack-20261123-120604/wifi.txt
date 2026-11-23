@@ -1,0 +1,11 @@
+Connected to xx:xx:xx:xx:xx:xx (on wlp108s0)
+	SSID: campus-AP
+	freq: 5240.0
+	RX: 3355516 bytes (21198 packets)
+	TX: 634351 bytes (1405 packets)
+	signal: -50 dBm
+	rx bitrate: 52.0 MBit/s VHT-MCS 5 VHT-NSS 1
+	tx bitrate: 400.0 MBit/s VHT-MCS 9 40MHz short GI VHT-NSS 2
+	bss flags: short-slot-time
+	dtim period: 1
+	beacon int: 100

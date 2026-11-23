@@ -450,8 +450,13 @@ campus AP on 2.4 GHz ch 9 (2452 MHz, -49..-54 dBm), no load.
 - **Wi-Fi capacity under PS-TDMA.** A 25 Mbit/s transmit load was carried
   (2.6-3.3 MB/s) with ping 60-101 ms; the maximum throughput and receive
   direction were not measured (large downloads were blocked on campus).
-- **Other firmware.** The accepted encoding is verified on 0.27.129.4
-  only; 0.27.125.0 was tested only with the v3 body (refused).
+- **Other firmware.** The distro firmware 0.27.125.0 accepts the patched
+  encoding too (23 Nov, `data/btc-h2c-ack-20261123-120604`: v3 14 B ret 3,
+  v7/version-4 11 B ret 0 twice), so 0.27.125.0 and 0.27.129.4 need no
+  version check between them. On that run Wi-Fi was on 5 GHz, where the
+  commanded TDMA is off; a TDMA-on command accepted by 0.27.125.0 was not
+  observed. Firmware older than 0.27.57 uses a different `ver_defs` entry
+  and is untouched by patch 0005; it was not tested.
 - **Window length.** Every window is 15 s; no long capture has been made
   with 0005 or 0006.
 
