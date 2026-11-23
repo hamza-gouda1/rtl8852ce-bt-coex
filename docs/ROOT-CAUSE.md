@@ -9,9 +9,20 @@ TDMA without the power-save handshake, and a campus AP then dropped the
 laptop every 8-9 s. Patch 0006 picks the PS-TDMA variant. Under a 25 Mbit/s
 load, where the stock driver delivered 0-27% of the Wi-Fi-off A2DP rate
 (three APs, 2.4 and 5 GHz), patch 0005 delivered 100% on 5 GHz and the
-PS-TDMA policies 98-100% on 2.4 GHz, with the link up. Patch 0006 as a
-build, and on the AP that dropped the station, is **not yet verified**.
+PS-TDMA policies 98-100% on 2.4 GHz, with the link up. The 0006 build
+selects the PS-TDMA idle policy (firmware readback, 23 Nov); on the AP that
+dropped the station it is **not yet verified**.
 Evidence: [MEASUREMENTS.md](MEASUREMENTS.md#why-time-division-never-ran-2026-11-22).
+
+**Upstream (source reading, 2026-11-23, not run).** Mainline Linux has an
+RTL8852C `ver_defs` entry for firmware 0.27.97.0 and newer since
+**v7.3-rc1**, with `.fcxtdma = 4` (the TDMA encoding patch 0005 found) and
+`.fcxslots = 2` (the slot encoding found on 23 Nov, sent in the
+`{dur, cxtype, cxtbl}` field order). So on a v7.3+ kernel with this
+firmware the stock driver should get both commands accepted without patches
+0005/0007; this was not tested here (the laptop runs 7.0.13). The idle
+A2DP policy is still `AUTO_TD20B1` in the rtw-next tree of 23 Nov, so
+patch 0006 is still relevant upstream; an RFC is drafted, not sent.
 
 ## Hardware topology
 
@@ -68,10 +79,10 @@ mailbox statistics, AFH maps.
    carried, ping 60-101 ms, no link events. Without load, a phone hotspot
    gave stock 68% / 90% and patch 0005 100% / 100%.
 6. **Not yet shown:** patch 0006 as a build and on the AP that dropped the
-   station; the original hostile AP itself. The slot table is still
-   refused in the stock encoding; version 2 with the 3-byte header is
-   accepted, but its field order is not known, so the firmware keeps
-   running its own slot defaults (A2DP measured 98-100% with them).
+   station; the original hostile AP itself; a v7.3+ kernel on this
+   hardware. On 7.0.13 the slot table is still refused (0001-0006 keep
+   the fcxslots 1 encoding), so every measurement here ran with the
+   firmware's own slot defaults (A2DP 98-100% with them).
 
 ## Earlier observations, superseded
 

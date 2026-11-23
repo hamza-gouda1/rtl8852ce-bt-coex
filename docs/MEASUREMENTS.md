@@ -445,8 +445,11 @@ unchanged), WL FW 0.27.129.4, campus AP 2.4 GHz ch 9, A2DP playing.
   `{type, ver, len}` and **version 2** (12 B x3 and 165 B, ret 0). The
   same header with versions 1, 3, 4, 5, 6 and 7, and the stock layout with
   versions 4 and 7, are refused.
-- **Its field order is not determined.** Version 2 is accepted with either
-  `{dur, cxtbl, cxtype}` or `{dur, cxtype, cxtbl}`. A 4-step A/B with the
+- **Its field order is not determined by measurement.** Version 2 is
+  accepted with either `{dur, cxtbl, cxtype}` or `{dur, cxtype, cxtbl}`.
+  Upstream rtw89 (v7.3+, `.fcxslots = 2` for firmware 0.27.97+) stores and
+  sends version-2 slots as `{dur, cxtype, cxtbl}` (source reading,
+  23 Nov). A 4-step A/B with the
   link held up under a 10 Mbit/s load (`scripts/btc-slot-ab.sh`) gave
   A2DP 100% in every step; the load carried (646 / 1213 vs 1388 / 1298
   kB/s) did not separate the orders, and one step included a roam. Sending
@@ -469,14 +472,11 @@ unchanged), WL FW 0.27.129.4, campus AP 2.4 GHz ch 9, A2DP playing.
   so the AP is slow to authenticate anyway. Not separated.
 - **The original hostile AP (Beanos).** The load runs reproduce a cliff as
   deep as it, on three APs, but not that AP itself.
-- **The slot table: encoding found, meaning not.** Measured 23 Nov (see
-  "The slot table" above): the refused commands are the slot TLVs, and
-  `SET_SLOT_TABLE` is refused too, so the firmware runs its own slot
-  defaults. Version 2 with a 3-byte header is accepted; which field order
-  it means, and whether sending the driver's slots helps at all (A2DP was
-  already 100% with the firmware defaults in every PS-TDMA window), is
-  not determined. Patch 0007 is diagnostic only; no slot encoding change
-  is proposed.
+- **The driver's slot table in effect.** Every measurement ran with the
+  firmware's own slot defaults (driver slot TLVs refused). Upstream v7.3+
+  sends them in the accepted version-2 encoding (`{dur, cxtype, cxtbl}`);
+  whether that changes A2DP or Wi-Fi on this hardware is not measured.
+  Patch 0007 is diagnostic only.
 - **Wi-Fi capacity under PS-TDMA.** A 25 Mbit/s transmit load was carried
   (2.6-3.3 MB/s) with ping 60-101 ms; the maximum throughput and receive
   direction were not measured (large downloads were blocked on campus).

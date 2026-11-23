@@ -21,8 +21,13 @@ TDMA. With TDMA running, the driver's policy for A2DP while Wi-Fi is idle
 patch 0006 uses the power-save variant. Under a 25 Mbit/s Wi-Fi load, where
 the stock driver delivered 0-27% of the Wi-Fi-off A2DP rate on three APs
 (2.4 **and** 5 GHz), patch 0005 delivered 100% on 5 GHz and the power-save
-policies 98-100% on 2.4 GHz, with the link up. Patch 0006 itself, and the
-AP that dropped the laptop, are **not yet verified**. See [ROOT-CAUSE.md](docs/ROOT-CAUSE.md) and
+policies 98-100% on 2.4 GHz, with the link up. The 0006 build selects the
+power-save idle policy; on the AP that dropped the laptop it is **not yet
+verified**. **Upstream:** mainline Linux **v7.3+** already sends the TDMA and
+slot-table encodings this firmware accepts (RTL8852C entry for firmware
+0.27.97+), so on a 7.3+ kernel patches 0005/0007 should be unnecessary
+(read from the source, not yet run here); the idle policy that 0006 changes
+is unchanged upstream. See [ROOT-CAUSE.md](docs/ROOT-CAUSE.md) and
 [the measurements](docs/MEASUREMENTS.md#why-time-division-never-ran-2026-11-22).
 The earlier "BT coex version 0" and empty-AFH-report findings were a driver
 report-parsing artifact (fixed by patch 0003).
@@ -340,7 +345,8 @@ RTL8852C family.
 - [x] **Slot-table encoding found** (2026-11-23, diagnostic patch 0007): only a 3-byte-header TLV with version 2 is accepted; `SET_SLOT_TABLE` is refused too, so the firmware runs its own slot defaults
 - [ ] Slot-table field order for version 2 (not determined; no slot change proposed); Wi-Fi capacity (not just a fixed load) under PS-TDMA
 - [ ] Run the 3-condition Wi-Fi health protocol and the AFH positive control on hardware
-- [ ] Upstream submission to linux-wireless (patch 0003's parser fix, 0005, 0006) once 0006 is verified on a strict AP
+- [x] **Upstream checked** (2026-11-23, source reading): mainline v7.3+ already has an RTL8852C entry for firmware 0.27.97+ with the TDMA encoding of patch 0005 and the version-2 slot encoding, so 0005/0007 are not needed upstream; not yet run on a v7.3 kernel here
+- [ ] Send the drafted RFC for patch 0006 (the idle policy is unchanged upstream) after the strict-AP test; run a v7.3+ kernel on this hardware
 
 ## Contributing
 
