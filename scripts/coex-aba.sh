@@ -40,6 +40,9 @@
 #                  idle, and with patch 0005 that policy runs: a campus AP
 #                  then deauthenticated the laptop every 8-9 s.
 #   assoc-pauto50  same, PAUTO_TD50B1 (1536: 50 ms Wi-Fi slot)
+#   assoc-td20     A2DP policy forced to AUTO_TD20B1 (1282), the idle policy
+#                  before patch 0006: recreates patch 0005's behaviour on a
+#                  0006 build, as the control for 0006's fix
 #                  Other windows reset the override to -1 (driver's choice);
 #                  an off window sets the next window's value, as for the
 #                  encoding.
@@ -124,14 +127,14 @@ case $LASTDBG in
 esac
 
 for c in "$@"; do
-    case $c in off|assoc|assoc-ps|assoc-ignwl|assoc-ps-ignwl|assoc-fver4|assoc-tdma7|assoc-v3|assoc-pauto|assoc-pauto50) ;;
+    case $c in off|assoc|assoc-ps|assoc-ignwl|assoc-ps-ignwl|assoc-fver4|assoc-tdma7|assoc-v3|assoc-pauto|assoc-pauto50|assoc-td20) ;;
         *) echo "[FAIL] unknown condition '$c'" >&2; exit 2 ;; esac
 done
 
 NEED0003=$RPT
 for c in "$@"; do case $c in assoc-fver4|assoc-tdma7|assoc-v3) NEED0003=1 ;; esac; done
-for c in "$@"; do case $c in assoc-pauto*)
-    [ -w "$PARAMS/btc_policy_override" ] || { echo "[FAIL] assoc-pauto* needs rtw89_core.btc_policy_override (patch 0002)" >&2; exit 1; } ;;
+for c in "$@"; do case $c in assoc-pauto*|assoc-td20)
+    [ -w "$PARAMS/btc_policy_override" ] || { echo "[FAIL] $c needs rtw89_core.btc_policy_override (patch 0002)" >&2; exit 1; } ;;
 esac; done
 if [ "$NEED0003" = 1 ] && { [ ! -w "$PARAMS/btc_tdma_fver" ] || [ ! -w "$PARAMS/btc_tdma_fmt" ] || [ ! -w "$PARAMS/btc_rpt_wl_all" ]; }; then
     echo "[FAIL] -r / assoc-fver4 / assoc-tdma7 need the patch-0003 rtw89 build (btc_tdma_fver, btc_tdma_fmt, btc_rpt_wl_all)" >&2; exit 1
@@ -223,6 +226,7 @@ pol_for() {   # $1 condition -> btc_policy_override value
     case $1 in
         *pauto50) echo 1536 ;;
         *pauto)   echo 1538 ;;
+        *td20)    echo 1282 ;;
         *)        echo -1 ;;
     esac
 }
