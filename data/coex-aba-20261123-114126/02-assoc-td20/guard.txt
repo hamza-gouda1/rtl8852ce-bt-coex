@@ -1,4 +1,4 @@
-Nov 23 11:41:49 hamza-gouda-ASUS-TUF-Gaming-F16-FX608JHR-FX608JHR bt-afh-guard[21712]: Wi-Fi link returned within the hold-down window; mask unchanged
-Nov 23 11:41:54 hamza-gouda-ASUS-TUF-Gaming-F16-FX608JHR-FX608JHR bt-afh-guard[21790]: Wi-Fi link lost; holding the last mask for 30 s (flap protection)
-Nov 23 11:42:19 hamza-gouda-ASUS-TUF-Gaming-F16-FX608JHR-FX608JHR bt-afh-guard[22273]: Wi-Fi link returned within the hold-down window; mask unchanged
-Nov 23 11:42:24 hamza-gouda-ASUS-TUF-Gaming-F16-FX608JHR-FX608JHR bt-afh-guard[22371]: live map handle 1: 46 ch used, 0 overlap with Wi-Fi 2440-2464 MHz
+Nov 23 11:41:49 linux-host bt-afh-guard[21712]: Wi-Fi link returned within the hold-down window; mask unchanged
+Nov 23 11:41:54 linux-host bt-afh-guard[21790]: Wi-Fi link lost; holding the last mask for 30 s (flap protection)
+Nov 23 11:42:19 linux-host bt-afh-guard[22273]: Wi-Fi link returned within the hold-down window; mask unchanged
+Nov 23 11:42:24 linux-host bt-afh-guard[22371]: live map handle 1: 46 ch used, 0 overlap with Wi-Fi 2440-2464 MHz

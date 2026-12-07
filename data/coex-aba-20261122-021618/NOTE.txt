@@ -1,6 +1,6 @@
 NOT A CLIFF TEST, AND WINDOW 05 IS CONTAMINATED.
 
-Recorded 2026-11-22 02:16 on the phone hotspot ("Hamza Gouda", ch 13),
+Recorded 2026-11-22 02:16 on the phone hotspot ("phone-hotspot", ch 13),
 where plain association did not starve Bluetooth at all (95.7 and
 125.1 pkt/s), so the run cannot show whether the accepted TDMA encoding
 cures the cliff. btc_info snapshots were disabled by a misfiring guard

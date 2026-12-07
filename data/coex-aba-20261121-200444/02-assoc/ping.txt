@@ -1,5 +1,5 @@
-PING 192.168.1.1 (192.168.1.1) from 192.168.1.47 wlp108s0: 56(84) bytes of data.
+PING 192.0.2.1 (192.0.2.1) from 192.0.2.2 wlp108s0: 56(84) bytes of data.
 
---- 192.168.1.1 ping statistics ---
+--- 192.0.2.1 ping statistics ---
 75 packets transmitted, 71 received, 5.33333% packet loss, time 14936ms
 rtt min/avg/max/mdev = 1.375/110.637/676.034/131.664 ms, pipe 4

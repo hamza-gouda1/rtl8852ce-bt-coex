@@ -1,5 +1,5 @@
 Connected to xx:xx:xx:xx:xx:xx (on wlp108s0)
-	SSID: Beanos
+	SSID: cafe-ap-2g
 	freq: 2427.0
 	RX: 1557969 bytes (3894 packets)
 	TX: 1097418 bytes (2707 packets)

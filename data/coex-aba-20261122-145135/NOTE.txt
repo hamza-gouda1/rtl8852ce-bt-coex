@@ -1,6 +1,6 @@
 PHONE HOTSPOT, 2.4 GHz, 25 Mbit/s UDP LOAD - PS-TDMA POLICIES PASS.
 
-2026-11-22 14:51, phone hotspot "Hamza Gouda" 2.4 GHz ch 1 (-29 dBm),
+2026-11-22 14:51, phone hotspot "phone-hotspot" 2.4 GHz ch 1 (-29 dBm),
 build otree-dbg-0005, WL FW 0.27.129.4, guard active, load -l udp -L 25.
 Stock (assoc-v3, 1 window): 17.4 kB/s (27%), BT starved 9.0 of 15 s.
 Forced PAUTO_TD20B1 (assoc-pauto, 1538): 64.4 / 63.9 kB/s (99% / 98%),

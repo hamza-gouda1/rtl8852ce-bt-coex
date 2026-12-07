@@ -1,10 +1,10 @@
-# coex-aba 20261121-202511  iface=wlp108s0 ssid=Beanos ps0=off dur=15s settle=5s
+# coex-aba 20261121-202511  iface=wlp108s0 ssid=cafe-ap-2g ps0=off dur=15s settle=5s
 # kernel 7.0.13-3-liquorix-amd64; rtw89_core otree-dbg-0003; reports(-r)=1; vendor probe: HCI command rejected: status 0x01 (Unknown Command)
 # Interface wlp108s0
 # 	ifindex 9
 # 	wdev 0x100000001
 # 	addr xx:xx:xx:xx:xx:xx
-# 	ssid Beanos
+# 	ssid cafe-ap-2g
 # 	type managed
 # 	wiphy 1
 # 	channel 4 (2427 MHz), width: 20 MHz, center1: 2427 MHz

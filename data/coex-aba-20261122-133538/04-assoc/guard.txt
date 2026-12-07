@@ -1,3 +1,3 @@
-Nov 22 13:37:07 hamza-gouda-ASUS-TUF-Gaming-F16-FX608JHR-FX608JHR bt-afh-guard[72085]: Wi-Fi link returned within the hold-down window; mask unchanged
-Nov 22 13:37:17 hamza-gouda-ASUS-TUF-Gaming-F16-FX608JHR-FX608JHR bt-afh-guard[72236]: Wi-Fi link lost; holding the last mask for 30 s (flap protection)
-Nov 22 13:37:23 hamza-gouda-ASUS-TUF-Gaming-F16-FX608JHR-FX608JHR bt-afh-guard[72311]: Wi-Fi link returned within the hold-down window; mask unchanged
+Nov 22 13:37:07 linux-host bt-afh-guard[72085]: Wi-Fi link returned within the hold-down window; mask unchanged
+Nov 22 13:37:17 linux-host bt-afh-guard[72236]: Wi-Fi link lost; holding the last mask for 30 s (flap protection)
+Nov 22 13:37:23 linux-host bt-afh-guard[72311]: Wi-Fi link returned within the hold-down window; mask unchanged

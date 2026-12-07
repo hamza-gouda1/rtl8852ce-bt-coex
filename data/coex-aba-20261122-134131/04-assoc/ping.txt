@@ -1,6 +1,6 @@
 ping: Warning: source address might be selected on device other than: wlp108s0
-PING 172.17.0.1 (172.17.0.1) from 192.168.122.1 wlp108s0: 56(84) bytes of data.
+PING 192.0.2.1 (192.0.2.1) from 192.0.2.2 wlp108s0: 56(84) bytes of data.
 
---- 172.17.0.1 ping statistics ---
+--- 192.0.2.1 ping statistics ---
 73 packets transmitted, 0 received, 100% packet loss, time 14972ms
 

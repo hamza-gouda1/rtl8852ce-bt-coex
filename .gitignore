@@ -11,6 +11,13 @@ Module.symvers
 modules.order
 .tmp_versions/
 .cache.mk
+orig-backup/
+rtw89-src/
+
+# Proprietary firmware blobs (never commit)
+*.bin
+*.fw
+rtw8852c_fw*
 
 # Captures and logs (keep curated data/ only)
 *.btmon
@@ -20,6 +27,9 @@ traffic.log
 coex_state.log
 swap-failure.log
 btmon.txt
+acl-*.txt
+wifi-health-*.csv
+btc_info-*.txt
 
 # Editor / OS
 *.swp
@@ -29,14 +39,9 @@ btmon.txt
 # AAC plugin build tree (scripts/build-aac-plugin.sh)
 build-aac/
 
-# afh-test2.sh capture dirs
+# Legacy capture dirs
 scripts/afh-test2-*/
 
-# Python bytecode (scripts/hci-cmd.py compilation check)
+# Python bytecode
 __pycache__/
-
-# ACL TX capture files (scripts/hci-acl-capture.py)
-acl-tx-*.txt
-acl-test.txt
-
-acl-*.txt
+*.pyc

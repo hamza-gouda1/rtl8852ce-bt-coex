@@ -1,5 +1,5 @@
 Connected to xx:xx:xx:xx:xx:xx (on wlp108s0)
-	SSID: Hamza Gouda
+	SSID: phone-hotspot
 	freq: 2412.0
 	RX: 31877 bytes (199 packets)
 	TX: 27325 bytes (270 packets)

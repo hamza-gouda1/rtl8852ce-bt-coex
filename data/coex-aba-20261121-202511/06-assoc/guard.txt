@@ -1,1 +1,1 @@
-Nov 21 20:26:56 hamza-gouda-ASUS-TUF-Gaming-F16-FX608JHR-FX608JHR bt-afh-guard[386768]: live map handle 2: 37 ch used, 0 overlap with Wi-Fi 2415-2439 MHz
+Nov 21 20:26:56 linux-host bt-afh-guard[386768]: live map handle 2: 37 ch used, 0 overlap with Wi-Fi 2415-2439 MHz

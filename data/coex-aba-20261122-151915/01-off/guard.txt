@@ -1,1 +1,1 @@
-Nov 22 15:19:29 hamza-gouda-ASUS-TUF-Gaming-F16-FX608JHR-FX608JHR bt-afh-guard[78647]: live map handle 1: 74 ch used, no Wi-Fi block
+Nov 22 15:19:29 linux-host bt-afh-guard[78647]: live map handle 1: 74 ch used, no Wi-Fi block

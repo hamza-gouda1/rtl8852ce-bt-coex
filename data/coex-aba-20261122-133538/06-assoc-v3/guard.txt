@@ -1,2 +1,2 @@
-Nov 22 13:37:58 hamza-gouda-ASUS-TUF-Gaming-F16-FX608JHR-FX608JHR bt-afh-guard[73027]: Wi-Fi link returned within the hold-down window; mask unchanged
-Nov 22 13:38:03 hamza-gouda-ASUS-TUF-Gaming-F16-FX608JHR-FX608JHR bt-afh-guard[73135]: live map handle 1: 41 ch used, 0 overlap with Wi-Fi 2425-2449 MHz
+Nov 22 13:37:58 linux-host bt-afh-guard[73027]: Wi-Fi link returned within the hold-down window; mask unchanged
+Nov 22 13:38:03 linux-host bt-afh-guard[73135]: live map handle 1: 41 ch used, 0 overlap with Wi-Fi 2425-2449 MHz

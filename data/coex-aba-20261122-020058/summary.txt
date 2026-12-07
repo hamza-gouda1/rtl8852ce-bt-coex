@@ -1,4 +1,4 @@
-# coex-aba 20261122-020058  iface=wlp108s0 ssid=Hamza Gouda ps0=off dur=15s settle=5s
+# coex-aba 20261122-020058  iface=wlp108s0 ssid=phone-hotspot ps0=off dur=15s settle=5s
 # kernel 7.0.13-3-liquorix-amd64; rtw89_core otree-dbg-0003; reports(-r)=1; vendor probe: HCI command rejected: status 0x01 (Unknown Command)
 # Interface wlp108s0
 # 	ifindex 3

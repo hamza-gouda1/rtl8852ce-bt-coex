@@ -1,6 +1,6 @@
 PHONE HOTSPOT, 2.4 GHz, NO LOAD - IDLE POLICY COMPARISON.
 
-2026-11-22 14:57, phone hotspot "Hamza Gouda" 2.4 GHz ch 1, build
+2026-11-22 14:57, phone hotspot "phone-hotspot" 2.4 GHz ch 1, build
 otree-dbg-0005, WL FW 0.27.129.4, guard active, no load.
 Driver's choice (assoc, ends in AUTO_TD20B1 / 1282, rx_flow_ctrl 0):
 65.1 / 65.1 kB/s, 0 stalls, ping 30 / 11 ms, 0 link events.

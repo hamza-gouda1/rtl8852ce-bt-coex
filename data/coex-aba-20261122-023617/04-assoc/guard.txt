@@ -1,1 +1,1 @@
-Nov 22 02:37:26 hamza-gouda-ASUS-TUF-Gaming-F16-FX608JHR-FX608JHR bt-afh-guard[195818]: Wi-Fi link returned within the hold-down window; mask unchanged
+Nov 22 02:37:26 linux-host bt-afh-guard[195818]: Wi-Fi link returned within the hold-down window; mask unchanged

@@ -1,5 +1,5 @@
-PING 10.63.14.228 (10.63.14.228) from 10.63.14.216 wlp108s0: 56(84) bytes of data.
+PING 192.0.2.1 (192.0.2.1) from 192.0.2.2 wlp108s0: 56(84) bytes of data.
 
---- 10.63.14.228 ping statistics ---
+--- 192.0.2.1 ping statistics ---
 75 packets transmitted, 74 received, +3 duplicates, 1.33333% packet loss, time 14907ms
 rtt min/avg/max/mdev = 1.852/85.627/976.048/168.249 ms, pipe 5

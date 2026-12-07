@@ -1,6 +1,6 @@
 FIRST EFFECT MEASUREMENT OF PATCH 0005 - MILD AP, NOT THE HOSTILE ONE.
 
-2026-11-22 02:36, phone hotspot ("Hamza Gouda", ch 13), build
+2026-11-22 02:36, phone hotspot ("phone-hotspot", ch 13), build
 otree-dbg-0005, WL FW 0.27.129.4, guard active (0 live overlap), SBC-XQ.
 Conditions alternate stock encoding (assoc-v3: btc_tdma_fmt=3 fver=3,
 firmware refuses, TDMA type 0 verified by readback) and the patch-0005
@@ -15,4 +15,4 @@ Healthy (Wi-Fi off): 65.1-65.2 kB/s. Stock: 44.5 and 58.8 kB/s. 0005:
 after a stock window.
 
 This AP gives a mild cliff only. It does not show the effect on an AP like
-Beanos (21-23 pkt/s, 63% starvation), which is still unmeasured.
+cafe-ap-2g (21-23 pkt/s, 63% starvation), which is still unmeasured.

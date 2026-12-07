@@ -1,1 +1,1 @@
-Nov 23 11:43:25 hamza-gouda-ASUS-TUF-Gaming-F16-FX608JHR-FX608JHR bt-afh-guard[23762]: Wi-Fi link lost; holding the last mask for 30 s (flap protection)
+Nov 23 11:43:25 linux-host bt-afh-guard[23762]: Wi-Fi link lost; holding the last mask for 30 s (flap protection)
