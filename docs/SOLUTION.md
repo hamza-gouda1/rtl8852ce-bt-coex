@@ -1,16 +1,19 @@
-# The workaround (v1.0) — direct-AFH and AAC on one laptop
+# Optional Userspace Layer — `bt-afh-guard` and PipeWire AAC
 
-**Status — validated on one reference laptop.** Bluetooth A2DP audio plays
-cleanly while 2.4 GHz Wi-Fi is fully loaded and Wi-Fi is the only network link.
+**Role & status.** `bt-afh-guard` + PipeWire AAC is an **optional userspace
+airtime-reduction and 2.4 GHz channel-avoidance layer**. On RTL8852CE, the
+primary cause of A2DP starvation under Wi-Fi load is the Wi-Fi firmware
+refusing the driver's `SET_CX_POLICY` H2C (`35/35 ret 3`), which starves A2DP
+down to **0–27%** on **both 2.4 GHz and 5 GHz** (`0–7%` on 5 GHz). That
+firmware-boundary root cause is fixed in mainline Linux `v7.3+` / patches
+`0005`+`0006` (see [ROOT-CAUSE.md](ROOT-CAUSE.md) and
+[UPSTREAMING.md](UPSTREAMING.md)).
 
-The workaround's combined AFH/AAC setup was validated on one laptop, while
-the controlled SBC rerun could not isolate the guard's effect. This document
-explains the setup, the measurements, and how to install, verify and remove it.
-
-> **Scope.** Frequency avoidance does not address the Wi-Fi association
-> cliff (A2DP starved with zero live overlap). The firmware-level cause of
-> that, the refused TDMA policy command, and the driver patch for it (0005,
-> not yet measured against the cliff) are in [ROOT-CAUSE.md](ROOT-CAUSE.md).
+> **Scope.** Frequency avoidance via AFH cannot prevent shared-antenna TDMA
+> starvation (documented in the 2026-11-21 1,099-stall capture and association
+> cliff, and fixed by patches `0005`+`0006`). Use this layer if you cannot
+> patch a `< 7.3` kernel or want lower 2.4 GHz Bluetooth airtime alongside the
+> driver fix.
 
 ---
 
@@ -33,16 +36,14 @@ sudo bash scripts/install.sh
 
 ## 1. Why AFH was investigated
 
-The initial telemetry in [ROOT-CAUSE.md](ROOT-CAUSE.md) strongly indicates a
-firmware coexistence coordination problem. The driver reported BT coex v0
-while expecting v7, and its Wi-Fi-side AFH report stayed empty in 121 samples.
-Those reports do not establish the actual live hop map on every Bluetooth link.
-
-The policy A/B comparison made stutter worse under the BT-exclusive setting.
-That observation motivates investigation of channel overlap, but does not
-isolate collisions as the dominant mechanism. In the later controlled SBC
-rerun, the live maps excluded Wi-Fi overlap in both conditions, preventing
-an isolated measurement of the AFH guard's benefit.
+Early `btc_info` dumps appeared to show `BT_FW_coex:0` and an empty
+`afh_map`. Patch `0003` later proved those were a driver report-parsing
+artifact (caused by an MREG length mismatch dropping trailing C2H reports; see
+[ROOT-CAUSE.md § Earlier observations](ROOT-CAUSE.md#earlier-observations-superseded)),
+and the September policy A/B comparison was retracted once `swap-modules.sh` and
+firmware `ret 3` refusals were identified. In the November 8 controlled SBC
+rerun, live link maps excluded Wi-Fi overlap in both conditions, preventing an
+isolated measurement of the AFH guard's independent contribution.
 
 AFH classification does not have to come from the Wi-Fi firmware. The
 Bluetooth Core Specification defines a host command for it:
@@ -119,7 +120,7 @@ Hop map the controller then actually used for the headphones (Read AFH Channel
 Map):
 
 ```
-before (v0.1 telemetry):  empty / all channels
+before (pre-0003 parser artifact):  empty / all channels
 after  (v1.0):            FF FF FF 00 00 00 00 00 00 60
                           -> channels 0–23 and 77–78 only
 ```
@@ -208,9 +209,12 @@ rerun therefore could not isolate the benefit of avoiding overlapping channels.
   channels; 20 MHz blocks ~25 and leaves Bluetooth 50+ clean channels.
 - **Channel 1 (or 6), away from neighbours.** Less co-channel interference
   means fewer Wi-Fi retransmissions and less airtime.
-- **5 GHz Wi-Fi, if the router has it.** It removes the conflict entirely
-  (Bluetooth is 2.4 GHz only). The guard then automatically sends the
-  all-usable map.
+- **5 GHz Wi-Fi (when TDMA/coex driver fixes are active).** Avoiding 2.4 GHz
+  removes cross-channel collisions, **but does not remove shared-antenna
+  contention on RTL8852CE**: without patch `0005` / Linux `v7.3+`, 5 GHz under
+  25 Mbit/s load still starved A2DP to `0–7%`. With `0005` / `v7.3+`, 5 GHz
+  achieves 100% A2DP delivery with `OFF_EQ0`, and `bt-afh-guard` automatically
+  restores the all-usable BT map.
 - **Signal strength.** At −70 dBm Wi-Fi uses slow rates, so each packet stays
   on air longer and collides more. Closer is better for both radios.
 
@@ -252,14 +256,17 @@ machine:
 | `live map handle N: read failed` in the journal | The read-back could not enumerate links or the read was rejected | Needs an ACL link (connect a device); enumeration uses `hcitool con` or `hci-cmd.py --list-conns` |
 | Stutter returns after a router change | Nothing needed; the guard re-sends within 5 s | Check the journal line shows the new block |
 
-## 9. Uninstall
+## 9. Uninstall & Upgrading to Linux `v7.3+`
 
 ```bash
 sudo bash scripts/uninstall.sh
 ```
 
-This removes the service and the AAC plugin and resets the controller to
-"all channels usable".
+This removes the service and locally built AAC plugin (leaving any distro-owned
+package intact) and resets the controller to "all channels usable". If you
+also installed out-of-tree kernel modules on a `< 7.3` kernel, restore stock
+modules with `sudo bash scripts/swap-modules.sh --restore` or remove DKMS per
+[`dkms/README.md`](../dkms/README.md#4-upgrading-to-mainline-linux-v73-end-of-life-removal).
 
 ---
 

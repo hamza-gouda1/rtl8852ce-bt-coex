@@ -1,25 +1,27 @@
-name: btc_info dump from your hardware
-description: Share coexistence telemetry from an RTL8852CE (or 8852B/8851B) laptop
+name: Hardware coexistence report
+description: Share sanitized coexistence diagnostics from an RTL8852CE (or 8852B/8851B) laptop
 labels: [hardware]
 body:
   - type: input
     id: model
     attributes:
-      label: Laptop model
+      label: Laptop model and distribution
+      placeholder: e.g. ASUS TUF Gaming F16, Ubuntu 24.04
     validations: {required: true}
   - type: input
     id: kernel
     attributes:
-      label: Kernel version and linux-firmware package version
+      label: Kernel version, linux-firmware version, and AP band/width
+      placeholder: e.g. 6.17.0-14-generic, WL_FW 0.27.129.4, 2.4 GHz 40 MHz / 5 GHz 80 MHz
     validations: {required: true}
   - type: textarea
     id: dump
     attributes:
-      label: Output of `sudo cat /sys/kernel/debug/rtw89/btc_info`
-      description: The `BT_FW_coex:` and `afh_map:` lines matter most. Remove anything personal.
+      label: Sanitized output of `sudo bash scripts/coex-diag.sh` (or `btc_info` + `btc-h2c-ack-probe.sh`)
+      description: "`coex-diag.sh` scrubs MACs, SSIDs, hostnames, and LAN IPs by default. Key fields: PCI/USB IDs, WL_FW, fcxtdma[x/y], [tdma_policy], and ret0/ret3 acks."
       render: text
     validations: {required: true}
   - type: textarea
     id: notes
     attributes:
-      label: Do you hear Bluetooth stutter while Wi-Fi is busy?
+      label: Observed behavior (stutter under load, AP deauth reason 7, or clean playback)

@@ -1,375 +1,161 @@
-# RTL8852CE Coexistence Investigation and Single-Laptop Workaround
+# RTL8852CE Bluetooth/Wi-Fi Coexistence on Linux
 
-![License](https://img.shields.io/badge/license-GPL--2.0-blue)
+[![License](https://img.shields.io/badge/license-GPL--2.0--only-blue)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Linux-blue)
-![Kernel](https://img.shields.io/badge/tested_kernel-7.0.13-orange)
 ![Hardware](https://img.shields.io/badge/hardware-Realtek_RTL8852CE-red)
-![Status](https://img.shields.io/badge/status-validated_on_one_laptop-orange)
+![Tested Kernel](https://img.shields.io/badge/tested_kernel-7.0.13-orange)
+![Upstream](https://img.shields.io/badge/upstream-Linux_v7.3%2B-brightgreen)
 [![ci](https://github.com/hamza-gouda1/rtl8852ce-bt-coex/actions/workflows/ci.yml/badge.svg)](https://github.com/hamza-gouda1/rtl8852ce-bt-coex/actions/workflows/ci.yml)
 
-**Bluetooth audio stuttering while 2.4 GHz Wi-Fi is busy on an RTL8852CE laptop?**
-This repository documents a strongly indicated firmware coexistence problem,
-measurements from one ASUS laptop, and an AFH/AAC workaround validated on that laptop.
+**Root cause, kernel patches (`0001`–`0007`), upstream RFC, reproducible A/B/A harness, and optional userspace AFH/AAC mitigation for Realtek RTL8852CE (`rtw89`) on Linux.**
 
-**Root cause found (2026-11-22):** the Wi-Fi firmware refuses every
-coexistence policy command the stock `rtw89` sends for RTL8852C (done-ack
-return code 3, 35 of 35 on two firmware versions), so time-division (TDMA)
-never runs and Bluetooth gets no protected air time. Patch 0005 sends the one
-encoding the firmware accepts, and the firmware then runs the commanded
-TDMA. With TDMA running, the driver's policy for A2DP while Wi-Fi is idle
-(no power-save handshake) got the laptop dropped by a campus AP every 8-9 s;
-patch 0006 uses the power-save variant. Under a 25 Mbit/s Wi-Fi load, where
-the stock driver delivered 0-27% of the Wi-Fi-off A2DP rate on three APs
-(2.4 **and** 5 GHz), patch 0005 delivered 100% on 5 GHz and the power-save
-policies 98-100% on 2.4 GHz, with the link up. The 0006 build selects the
-power-save idle policy; on the AP that dropped the laptop it is **not yet
-verified**. **Upstream:** mainline Linux **v7.3+** already sends the TDMA and
-slot-table encodings this firmware accepts (RTL8852C entry for firmware
-0.27.97+), so on a 7.3+ kernel patches 0005/0007 should be unnecessary
-(read from the source, not yet run here); the idle policy that 0006 changes
-is unchanged upstream. See [ROOT-CAUSE.md](docs/ROOT-CAUSE.md) and
-[the measurements](docs/MEASUREMENTS.md#why-time-division-never-ran-2026-11-22).
-The earlier "BT coex version 0" and empty-AFH-report findings were a driver
-report-parsing artifact (fixed by patch 0003).
+## Executive Summary
 
-The AFH/AAC workaround produced clean audio in the recorded single-laptop
-validation with Wi-Fi as the only network link.
+On Linux kernels prior to `v7.3`, Realtek's `rtw89` driver encodes `SET_CX_POLICY` (H2C `0x10`/`0x03`) in the `v3` TLV layout for RTL8852C. The Wi-Fi firmware (`0.27.125.0` and `0.27.129.4`) **refuses every policy command with done-ack `ret 3` (`35/35` across two firmware versions)**, leaving firmware TDMA disabled (`type:0`, `rx_flow_ctrl:0`). Because RTL8852CE uses a shared antenna (`type:shared`), Bluetooth A2DP starves to **0–27%** of its Wi-Fi-off delivery rate under a `25 Mbit/s` Wi-Fi load on **both 2.4 GHz and 5 GHz**.
 
-The later controlled SBC rerun could not isolate the workaround's effect.
-Both host classifications resulted in live Bluetooth maps with zero measured
-Wi-Fi overlap. Validation currently covers one laptop. A later guard-active capture on
-the same laptop still recorded stalls with zero measured overlap. Read the [measurements and experimental
-limits](docs/MEASUREMENTS.md#controlled-sbc-rerun-2026-11-08) alongside the
-[workaround instructions](docs/SOLUTION.md).
+Patch [`0005`](patches/0005-rtw89-coex-rtl8852c-tdma-policy-encoding.patch) switches RTL8852C (`0.27.97.0+`) to the 3-byte `v7` TLV header with version `4`, which the firmware accepts (`ret 0`) and executes field for field. Enabling TDMA exposes a second driver bug: when Wi-Fi is idle, `_action_bt_a2dp()` selects `BTC_CXP_AUTO_TD20B1` without the null-frame power-save handshake (`rx_flow_ctrl:0`), causing a strict campus 2.4 GHz AP to deauthenticate the station (`reason 7`) every `8–9 s`. Patch [`0006`](patches/0006-rtw89-coex-a2dp-wl-idle-use-ps-tdma.patch) switches `BTC_WIDLE` to `BTC_CXP_PAUTO_TD50B1`.
 
-<p align="center">
-  <img src="docs/img/afh-channel-map.svg" alt="Example host AFH classifications with all 79 channels allowed and a restricted mask. The controller combines these hints with its own assessment." width="760">
-</p>
+**Mainline status:** Linux **`v7.3-rc1+`** already includes `.fcxtdma = 4` and `.fcxslots = 2` for RTL8852C firmware `0.27.97.0+` (verified by source inspection of `rtw-next`; not yet booted on this hardware), making patches `0005` and `0007` unnecessary on `7.3+`. The idle `AUTO_TD20B1` policy changed by patch `0006` remains unchanged upstream; a standalone RFC is staged in [`patches/upstream/`](patches/upstream/0001-wifi-rtw89-coex-use-PS-TDMA-for-A2DP-while-Wi-Fi-is-idle.patch) (see [`docs/UPSTREAMING.md`](docs/UPSTREAMING.md)).
 
----
+## 10-Second Applicability & Kernel Matrix
 
-## Try the validated workaround
-
-No kernel build, no driver swap, no reboot. It works with the stock `rtw89` driver.
+Check whether your system has an RTL8852CE adapter and which kernel path applies:
 
 ```bash
-git clone https://github.com/hamza-gouda1/rtl8852ce-bt-coex.git
-cd rtl8852ce-bt-coex
-
-# Optional but recommended: AAC codec for PipeWire (Debian/Ubuntu ship without it)
-sudo apt install build-essential meson ninja-build pkg-config libfdk-aac-dev \
-     libdbus-1-dev libsbc-dev libbluetooth-dev libglib2.0-dev libudev-dev
-bash scripts/build-aac-plugin.sh
-
-# Install the AFH guard service (+ the AAC plugin if you built it)
-sudo bash scripts/install.sh
+lspci -nnd 10ec:c852
+lsusb | grep -iE '0489:e122|realtek|bluetooth'
+uname -r
+sudo bash scripts/coex-diag.sh
 ```
 
-Then put the earbuds in their case, run `sudo systemctl restart bluetooth`,
-and take them out again. Check it's working with
-`journalctl -t bt-afh-guard`, or run `sudo bash scripts/bt-afh-guard --status`
-for the Wi-Fi block, host mask and the live hop map of every connected link.
-Remove everything with `sudo bash scripts/uninstall.sh`.
+| Kernel / Setup | TDMA & Slot Encoding (`0005` / `0007`) | Idle A2DP Policy (`0006`) | Recommended Action |
+|---|---|---|---|
+| **Linux `< 7.3`** (`6.x`–`7.2`) | Missing — stock `v3` TLV refused (`ret 3`) | `AUTO_TD20B1` (no null-frame PS) | Build out-of-tree `patches/0001`–`0006` (or `dkms/`) + `swap-modules.sh` |
+| **Linux `>= 7.3`** | Included upstream for `WL_FW 0.27.97.0+` | Still `AUTO_TD20B1` upstream | Test stock `7.3+`; apply [`patches/upstream/0001-*.patch`](patches/upstream/0001-wifi-rtw89-coex-use-PS-TDMA-for-A2DP-while-Wi-Fi-is-idle.patch) if idle deauths occur |
+| **No kernel rebuild possible** | Cannot alter `SET_CX_POLICY` | Unchanged | Optional userspace [`bt-afh-guard` + AAC](docs/SOLUTION.md) lowers 2.4 GHz collision airtime only |
 
----
+[`scripts/coex-diag.sh`](scripts/coex-diag.sh) inspects kernel version, Secure Boot state, PCI/USB IDs, loaded `rtw89` module paths, WL firmware version, safe `btc_info` state (refusing stale pre-`0004` debugfs trees), and PII-scrubs its output automatically.
 
-## Is your laptop affected?
-
-You have an **RTL8852CE** combo card (also check RTL8852B / 8851B — same
-family) and:
-
-- Bluetooth audio (A2DP) stutters or skips **only while 2.4 GHz Wi-Fi is busy**
-- Moving the router or phone closer/farther doesn't fully fix it
-- Every power-save tweak and driver reinstall changed nothing
-- Windows on the same hardware played the same audio clean
-
-Read `sudo cat /sys/kernel/debug/rtw89/btc_info` once the instrumented
-driver is loaded. On the reference laptop the telling lines are
-`fcxtdma[4/3]` and a `[tdma_policy]` stuck at `type:0`. `BT_FW_coex:0` and an
-empty `afh_map` without patch 0003 are a parsing artifact, not a firmware
-fact. With the patch-0003 build, `sudo bash scripts/btc-h2c-ack-probe.sh 0:-1:N`
-shows whether your firmware refuses the policy command (`ret3`). See
-[Contributing](CONTRIBUTING.md) for details on sharing a capture.
-
-## Results at a glance
-
-| Metric (600 s A2DP playback, 37,149 packets) | Value |
-|---|---:|
-| Audio delivery stalls > 50 ms | **488** |
-| Accumulated silence | **74 s (12.3% of wall time)** |
-| Worst single gap | 541 ms |
-| Wi-Fi→BT AFH map during entire capture | empty (parser artifact, see ROOT-CAUSE.md) |
-| Coexistence mailbox messages rejected | **~50%** (41,154 NACKs) |
-| HCI-level anomalies (disconnects, errors) | 0 |
-
-The initial policy comparison used five 50-second phases.
-
-| Coex scheme (50 s each) | stalls/s | starved | worst gap |
-|---|---:|---:|---:|
-| Default (auto) | 1.68 | 7.0 s | 283 ms |
-| BT-exclusive policy (`OFF_BT`) | **3.18** ✗ | 15.6 s | 366 ms |
-| PS-TDMA variant | **1.28** ✓ | 4.3 s | 128 ms |
-
-This comparison is no longer counted as evidence: the installed module turned
-out to lack the policy-override parameter the test wrote to, and the firmware
-refuses every policy command anyway (see [ROOT-CAUSE.md](docs/ROOT-CAUSE.md)).
-Full data and the controlled rerun are in [MEASUREMENTS.md](docs/MEASUREMENTS.md).
-
-## Failure chain
+## Failure & Fix Sequence
 
 ```mermaid
-flowchart TD
-    A["rtw89 encodes the 8852C TDMA policy as v3"] --> B["WL firmware refuses SET_CX_POLICY (ret 3), measured"]
-    B --> C["TDMA never runs: report type 0, 0 null frames, measured"]
-    C -.-> D["No protected BT air time on the shared antenna"]
-    D -.-> E["A2DP starvation while associated, measured; causal link to C not yet tested"]
+sequenceDiagram
+    participant DRV as rtw89 Driver
+    participant FW as RTL8852CE WL Firmware
+    participant AP as Wi-Fi Access Point
+
+    rect rgb(60, 22, 22)
+        Note over DRV,AP: Stock Driver (&lt; Linux 7.3)
+        DRV->>FW: SET_CX_POLICY (v3 TLV, 14 B)
+        FW-->>DRV: H2C done-ack ret 3 (refused 35/35)
+        Note over FW: TDMA stays type:0 -> 0-27% A2DP under 25 Mbit/s load
+    end
+
+    rect rgb(60, 48, 18)
+        Note over DRV,AP: Patch 0005 alone (WL idle)
+        DRV->>FW: SET_CX_POLICY (v7 hdr + ver 4, 11 B)
+        FW-->>DRV: H2C done-ack ret 0 (accepted)
+        Note over FW: AUTO_TD20B1 (rx_flow_ctrl:0, no null-frame PS)
+        AP->>DRV: Unacknowledged frames during BT slot -> Deauth reason 7 (8-9 s)
+    end
+
+    rect rgb(20, 54, 30)
+        Note over DRV,AP: Patch 0005 + 0006 (or Linux v7.3+ + 0006 RFC)
+        DRV->>FW: PAUTO_TD50B1 (idle) / PAUTO_TDW1B1 (busy)
+        FW->>AP: Null-frame power-save handshake (buffers downlink)
+        Note over DRV,AP: 98-100% A2DP delivery under 25 Mbit/s load, 0 link events
+    end
 ```
 
-The measurements cover one laptop. Independent reports are needed to determine
-which other hardware and firmware combinations exhibit the same behavior.
+## Measured Results (`25 Mbit/s` Wi-Fi Load & Live Verification)
 
-## Known issues (reference laptop, 2026-11-20 boot)
+All windows below used `scripts/coex-aba.sh` (`15 s` windows, `25 Mbit/s` UDP TX flood to the gateway) and `scripts/link-soak.sh` (`20–25 s` steady-link windows) on one ASUS TUF Gaming F16 (`RTL8852CE`, WL FW `0.27.129.4`, `bt-afh-guard` active with `0` overlap):
 
-- **Patch 0001 without 0004 is unsafe across module reloads.** Its
-  root-level `/sys/kernel/debug/rtw89` dir is never removed, so after a
-  reload the new driver cannot create its own (`failed to create debugfs dir
-  (-17)`) and every read of the stale `btc_info` oopses the kernel (28 oopses
-  on 2026-11-21). Apply 0004; if it already happened, do not read the dir and
-  reboot.
-- **`swap-modules.sh` before 2026-11-22 never installed a rebuilt module**
-  when an out-of-tree build was already installed; it only reloaded. Measured
-  consequence: the 0002 policy knobs were not in the installed module.
-- **Distro firmware updates can replace an upstream Wi-Fi blob.** The
-  0.27.129.4 blob installed in `/lib/firmware/rtw89/` on 2026-09-17 was back
-  to the distro's 0.27.125.0 by 2026-11-21; `scripts/wifi-fw-override.sh`
-  uses `/lib/firmware/updates/` instead.
+| Condition / Build | Band & AP | A2DP Delivery (`kB/s`) | vs Wi-Fi Off (`65.1 kB/s`) | Stalls `> 50 ms` | Link Events | Source |
+|---|---|---:|---:|---:|---:|---|
+| Stock `v3` encoding (`ret 3`) | 2.4 GHz campus (4 windows) | `5.1–10.4` | **8–16%** | `9.3–10.4 s` starved | `0` | [`MEASUREMENTS.md`](docs/MEASUREMENTS.md#under-wi-fi-load-campus-ap-and-hotspot-22-nov-afternoon) |
+| Stock `v3` encoding (`ret 3`) | 5 GHz campus (4 windows) | `0.0–4.8` | **0–7%** | `0 pkts` (3/4 windows) | `0` | [`MEASUREMENTS.md`](docs/MEASUREMENTS.md#under-wi-fi-load-campus-ap-and-hotspot-22-nov-afternoon) |
+| Stock `v3` encoding (`ret 3`) | 2.4 GHz hotspot (1 window) | `17.4` | **27%** | `37` (`9.0 s` starved) | `0` | [`MEASUREMENTS.md`](docs/MEASUREMENTS.md#under-wi-fi-load-campus-ap-and-hotspot-22-nov-afternoon) |
+| Patch `0005` / `0006` build | 5 GHz campus (4 windows) | `65.1` | **100%** | **`0`** | `0` | [`MEASUREMENTS.md`](docs/MEASUREMENTS.md#under-wi-fi-load-campus-ap-and-hotspot-22-nov-afternoon) |
+| Patch `0005` + `PAUTO_TD20B1`/`TD50B1`/`TDW1B1` | 2.4 GHz hotspot (5 windows) | `63.9–65.1` | **98–100%** | `0–2` (`0` for `TD50B1`/`TDW1B1`) | `0` | [`MEASUREMENTS.md`](docs/MEASUREMENTS.md#under-wi-fi-load-campus-ap-and-hotspot-22-nov-afternoon) |
+| Patch `0006`/`0007` build (`-1` auto & `1536`) | 2.4 GHz home AP ch 3 / 40 MHz (2026-12-07) | `65.1` | **100%** | **`0`** | `0` | [`link-soak-20261207-025245`](data/link-soak-20261207-025245/NOTE.txt) |
 
-- **Weak-signal beacon loss.** At −83 dBm / MCS 3 the link logged 144
-  `CTRL-EVENT-BEACON-LOSS` and 10 disconnects (reason=4,
-  `locally_generated=1`) in one boot, with `rtw89 ... timed out to flush
-  queues` spikes. The largest burst (78 events in one hour) overlapped A2DP
-  streaming — a single observation, not a correlation; the new
-  [Wi-Fi health tooling](#whats-in-the-box) exists to measure it properly.
-- **Bluetooth → Wi-Fi direction — measured.** On a channel-4 AP the opposite
-  cliff was demonstrated: with the AFH map verified at zero overlap, Wi-Fi
-  association alone throttled Bluetooth audio delivery 3× and starved it up
-  to 63% of wall time, reversing within seconds when Wi-Fi is turned off
-  (A/B/A controlled; see [MEASUREMENTS.md](docs/MEASUREMENTS.md)). Whether
-  streaming audio in turn degrades Wi-Fi is still being measured with
-  `scripts/wifi-health-capture.sh` + `scripts/analyze-wifi-health.py`.
-- **`[RX_DCK] S1 RXDCK timeout`** in the kernel log on boots where Bluetooth
-  audio streams — the shared antenna disturbing the Wi-Fi RF calibration
-  (see [SOLUTION.md §7](docs/SOLUTION.md#7-other-things-found-on-the-reference-laptop)).
-- **Version drift.** The installed `/usr/local/sbin/bt-afh-guard` can lag the
-  repo copy; `install.sh` now prints installed vs repo version before
-  replacing, and the daemon reports itself via `--version`.
+**Experimental bounds (verified explicitly):**
+- Patch `0006` (`PAUTO_TD50B1`) selects the PS-TDMA idle policy on hardware (`btc_info` firmware readback `1536`), but has **not yet been re-tested on the exact 2026-11-22 campus ch-6 AP** that triggered `AUTO_TD20B1` reason-7 deauthentication.
+- Earlier September `BT_FW_coex:0` / empty `afh_map` observations were a pre-`0003` driver report-parsing artifact (`MREG` length mismatch); the September 5-phase policy A/B (`1.68` / `3.18` / `1.28`) is retracted (see [`docs/ROOT-CAUSE.md`](docs/ROOT-CAUSE.md#earlier-observations-superseded)).
 
-## What's in the box
+## Safe Kernel Patch Install & Rollback
+
+### 1. Build Out-of-Tree Modules (Pre-7.3 Kernels)
+
+Extract `drivers/net/wireless/realtek/rtw89` from your running kernel's source tree, apply `0001`–`0006` (or `0001`–`0007` for slot-TLV diagnostics), and build:
+
+```bash
+KVER=$(uname -r | cut -d- -f1)
+tar -xf "linux-${KVER}.tar.xz" "linux-${KVER}/drivers/net/wireless/realtek/rtw89"
+cd "linux-${KVER}"
+for p in /path/to/rtl8852ce-bt-coex/patches/000[1-6]-*.patch; do
+  git apply "$p" || patch -p1 < "$p"
+done
+
+cd drivers/net/wireless/realtek/rtw89
+cp /path/to/rtl8852ce-bt-coex/patches/Makefile .
+make -j"$(nproc)"
+```
+
+For persistent DKMS builds across kernel updates within `< 7.3`, see [`dkms/README.md`](dkms/README.md) (including UEFI Secure Boot MOK signing and `>= 7.3` removal).
+
+### 2. Swap Modules with Automatic Rollback
+
+```bash
+sudo bash scripts/swap-modules.sh /path/to/linux-"${KVER}"/drivers/net/wireless/realtek/rtw89 /var/tmp/rtw89-work
+```
+
+[`scripts/swap-modules.sh`](scripts/swap-modules.sh) moves stock `.ko`/`.ko.zst`/`.ko.xz` modules into `orig-backup/` (never deletes), checks Secure Boot module signatures upfront, refuses `<->` `>= 7.3` kernels without `--force`, unloads all four `rtw89` modules safely, verifies all four `modinfo -n` paths, and rolls back automatically on any failure. Restore stock modules anytime with:
+
+```bash
+sudo bash scripts/swap-modules.sh --restore /var/tmp/rtw89-work
+```
+
+### 3. Verify Active Fix
+
+```bash
+sudo bash scripts/coex-diag.sh
+```
+
+Confirm `fcxtdma[4/4]` (previously `[4/3]`) and `[tdma_policy]` transitions in `btc_info`.
+
+## Optional Userspace Layer (`bt-afh-guard` + PipeWire AAC)
+
+If you cannot patch `< 7.3` kernels (or want additional 2.4 GHz channel-avoidance / lower Bluetooth airtime alongside the driver fix), [`docs/SOLUTION.md`](docs/SOLUTION.md) documents the optional userspace layer:
+
+- **`scripts/bt-afh-guard`**: systemd service programming `HCI_Set_AFH_Host_Channel_Classification` (`0x03`/`0x003F`) from the live Wi-Fi center frequency and width with Command Complete verification (`scripts/hci-cmd.py`), per-link live map readback (`--status`), and a `30 s` hold-down.
+- **`scripts/build-aac-plugin.sh`**: builds PipeWire's `libspa-codec-bluez5-aac.so` from the exact installed PipeWire release.
+
+```bash
+bash scripts/build-aac-plugin.sh       # optional: AAC codec plugin
+sudo bash scripts/install.sh           # installs bt-afh-guard (+ AAC if built)
+sudo bash scripts/uninstall.sh         # clean removal + resets host AFH map
+```
+
+<p align="center">
+  <img src="docs/img/afh-channel-map.svg" alt="Host AFH classification mask avoiding a 40 MHz Wi-Fi channel while preserving >= 20 usable Bluetooth channels." width="760">
+</p>
+
+## Repository Layout
 
 | Path | Contents |
 |---|---|
-| `patches/` | Patches for the vanilla `rtw89` driver (7.0.13), applied in order: **0001** enables the coexistence debugfs telemetry on kernels without `CONFIG_CFG80211_DEBUGFS` (liquorix et al.); **0002** adds coex-policy tuning knobs (`btc_policy_override`, `btc_w1_dur_ms`); **0003** keeps parsing firmware reports after a length-mismatched one (fixes the "BT coex v0" artifact) and adds TDMA diagnostic knobs (`btc_rpt_wl_all`, `btc_tdma_fmt`, `btc_tdma_fver`, `btc_policy_no_slot`); **0004** removes the debugfs dir on unload (without it, any reload leaves a dir whose reads oops the kernel); **0005** sends the RTL8852C TDMA policy in the encoding the firmware accepts; **0006** uses PS-TDMA (`PAUTO_TD50B1`) for A2DP while Wi-Fi is idle, so the AP is told when the station is away; **0007** (diagnostic, defaults unchanged) re-encodes the slot-table TLV (`btc_slot_fmt`, `btc_slot_fver`, `btc_slot_order7`) |
-| `scripts/coex-aba.sh` · `scripts/btc-h2c-ack-probe.sh` · `scripts/wifi-fw-override.sh` | A/B/A harness for the association cliff (ACL metric + btc_info + firmware done-acks per window; `-l down\|udp` loads Wi-Fi during associated windows); the firmware's accept/refuse codes for the coex policy command per TDMA encoding; run an upstream `rtw8852c_fw-2.bin` from `/lib/firmware/updates/` without touching the distro package |
-| `scripts/bt-afh-guard` + `scripts/hci-cmd.py` + `systemd/` | **The workaround (v1.1).** A hardened daemon that keeps the BT controller's AFH map in sync with the live Wi-Fi channel and width: every send is verified against the controller's Command Complete status, the live hop map is read back per link (`--status`), and a 30 s hold-down rides out Wi-Fi flaps. `hci-cmd.py` is a dependency-free verified HCI sender; `install.sh` warns on version drift |
-| `tests/` | Dependency-free test suite for the mask logic, the verified sender (replaying recorded controller output) and the hold-down state machine, run in CI |
-| `scripts/wifi-health-capture.sh` + `scripts/analyze-wifi-health.py` | Measure the Bluetooth → Wi-Fi direction: sample link health + A2DP state every 2 s, compare beacon loss / retries / disconnects while audio runs vs suspended |
-| `scripts/afh-positive-control.sh` | Positive control for the causal claim: forces Wi-Fi overlap with the (invalid-as-workaround) confined mask to test whether overlap actually produces stalls |
-| `scripts/` | The rest of the toolkit: verified module swap with auto-rollback, 10-minute correlated capture harness (HCI + traffic + coex state), policy A/B tester, direct-AFH A/B experiment, and a Bluetooth speaker repair kit |
-| `scripts/build-aac-plugin.sh` | Builds PipeWire's AAC Bluetooth codec for your exact installed PipeWire version |
-| `scripts/install.sh` / `uninstall.sh` | One-command install and removal of the workaround |
-| `docs/` | [`SOLUTION.md`](docs/SOLUTION.md) · [`ROOT-CAUSE.md`](docs/ROOT-CAUSE.md) · [`MEASUREMENTS.md`](docs/MEASUREMENTS.md) · [`USAGE.md`](docs/USAGE.md) |
-| `data/` | Raw telemetry: 121 coex-state snapshots, traffic log, stall tables |
+| [`patches/`](patches/) | Linux `7.0.13` `rtw89` patch series (`0001`–`0007`), parameterized `Makefile`, and standalone upstream RFC in [`patches/upstream/`](patches/upstream/) |
+| [`dkms/`](dkms/) | [`dkms.conf`](dkms/dkms.conf) and [`dkms/README.md`](dkms/README.md) for pre-`7.3` DKMS builds, Secure Boot MOK signing, and `v7.3+` EOL removal |
+| [`scripts/`](scripts/) | [`coex-diag.sh`](scripts/coex-diag.sh), [`swap-modules.sh`](scripts/swap-modules.sh), [`coex-aba.sh`](scripts/coex-aba.sh), [`link-soak.sh`](scripts/link-soak.sh), [`btc-h2c-ack-probe.sh`](scripts/btc-h2c-ack-probe.sh), [`btc-slot-probe.sh`](scripts/btc-slot-probe.sh), [`btc-slot-ab.sh`](scripts/btc-slot-ab.sh), [`wifi-fw-override.sh`](scripts/wifi-fw-override.sh), [`hci-acl-capture.py`](scripts/hci-acl-capture.py), [`hci-cmd.py`](scripts/hci-cmd.py), [`sanitize-telemetry.py`](scripts/sanitize-telemetry.py), `bt-afh-guard`, and PipeWire/BlueZ helpers |
+| [`docs/`](docs/) | [`ROOT-CAUSE.md`](docs/ROOT-CAUSE.md) · [`UPSTREAMING.md`](docs/UPSTREAMING.md) · [`MEASUREMENTS.md`](docs/MEASUREMENTS.md) · [`SOLUTION.md`](docs/SOLUTION.md) · [`USAGE.md`](docs/USAGE.md) |
+| [`tests/`](tests/) | Dependency-free bash + Python `unittest` suite ([`tests/run.sh`](tests/run.sh)) |
+| [`data/`](data/) | Sanitized raw telemetry, H2C ack sweeps, A/B/A captures, and steady-link soaks ([`data/README.txt`](data/README.txt)) |
 
-**Reproducibility:** applying the patches in order to pristine 7.0.13
-sources produces `coex.c` and `debug.c` byte-identical to the builds used for
-the measurements. The builds also carry two identity markers outside the
-patches (an `OUT-OF-TREE BUILD` log line and `MODULE_VERSION("otree-dbg…")`
-in `core.c` / `rtw8852ce.c`).
+## Contributing, Citation & Licensing
 
-## Quick start
-
-<details open>
-<summary><b>1 — Build the instrumented driver</b> (out-of-tree, no reboot)</summary>
-
-```bash
-# Match your running kernel's source version
-KVER=$(uname -r | cut -d- -f1)          # e.g. 7.0.13
-wget "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-${KVER}.tar.xz"
-tar -xf "linux-${KVER}.tar.xz"
-cd "linux-${KVER}"
-
-# Apply the patches in order — from the KERNEL ROOT
-# (0001-0002 alone give the telemetry; the fix needs 0001-0006)
-for p in /path/to/rtl8852ce-bt-coex/patches/000[1-6]-*.patch; do patch -p1 < "$p"; done
-
-# Build out-of-tree with debugfs + debug enabled
-cd drivers/net/wireless/realtek/rtw89
-cp /path/to/rtl8852ce-bt-coex/patches/Makefile .
-make -C /lib/modules/"$(uname -r)"/build M="$PWD" modules
-```
-
-</details>
-
-<details>
-<summary><b>2 — Swap it in</b> (10 s Wi-Fi blip, auto-rollback, Bluetooth untouched)</summary>
-
-```bash
-sudo bash scripts/swap-modules.sh
-```
-
-The script moves the stock modules aside (never deletes), explicitly unloads
-**all four** rtw89 modules (a plain `modprobe -r` silently leaves the stock
-core loaded — see [`docs/USAGE.md`](docs/USAGE.md)), verifies each loaded
-module's identity via sysfs, and rolls everything back automatically if any
-step fails — even if your session dies mid-swap.
-
-</details>
-
-<details>
-<summary><b>3 — Read the card's mind</b></summary>
-
-```bash
-sudo cat /sys/kernel/debug/rtw89/btc_info
-```
-
-Coex protocol versions, BT link state, TDMA slot tables, AFH map, mailbox
-statistics — everything this investigation was built on.
-
-</details>
-
-<details>
-<summary><b>4 — Reproduce the experiments</b></summary>
-
-```bash
-sudo bash scripts/btc-policy-test.sh   # 5-policy A/B, per-phase stall counts
-sudo bash scripts/afh-test2.sh         # direct-AFH mask A/B (music playing!)
-```
-`afh-test2.sh` computes the BT channel mask from your **live** Wi-Fi
-frequency, programs it with the standard HCI command
-`Set AFH Host Channel Classification` (OGF 0x03 / OCF 0x003F), verifies the
-stream is up, and captures 45 s masked vs 45 s unmasked.
-
-</details>
-
-## The AFH workaround in one picture
-
-The Wi-Fi firmware is supposed to hand the BT side a "avoid these channels"
-map through the vendor mailbox — a path that is dead on Linux. But AFH
-classification is also a **standard Bluetooth HCI command**, so the host can
-deliver the same message itself:
-
-```
-Wi-Fi ch 11, 20 MHz (2452–2472 MHz)  →  avoid BT channels ~48–72
-Wi-Fi ch 11, 40 MHz (2432–2472 MHz)  →  avoid BT channels ~28–72
-
-hcitool cmd 0x03 0x003F <10-byte mask>    # bit n = BT channel n: 1 = usable, 0 = avoid
-```
-
-`scripts/bt-afh-guard` does this automatically and keeps doing it: it reads
-the live center frequency **and width**, re-sends after controller resets and
-channel changes, and runs as a systemd service.
-
-**Status — validated on one laptop.** With Wi-Fi as the only link and two
-parallel downloads, A2DP played cleanly. A recorded live map used channels
-0–23 and 77–78. In the later controlled SBC rerun, both classifications
-already excluded Wi-Fi overlap, so that rerun could not isolate the guard's effect.
-
-> v0.1's `afh-test2.sh` had the mask polarity inverted. It confined Bluetooth
-> *to* the Wi-Fi block instead of away from it. That is corrected in v1.0;
-> details in [`docs/SOLUTION.md`](docs/SOLUTION.md#2-the-bug-that-hid-the-fix-in-v01).
-
-## FAQ
-
-<details>
-<summary><b>Will this fix my stutter?</b></summary>
-The workaround was validated on one reference laptop. With <code>bt-afh-guard</code> running, A2DP
-audio stayed clean while 2.4 GHz Wi-Fi was the only network link and was
-saturated by downloads. AAC (optional) lowers Bluetooth airtime further. If
-your Wi-Fi signal is very weak, also set the router's 2.4 GHz width to 20 MHz
-(see <a href="docs/SOLUTION.md">SOLUTION.md §6</a>). The capture harness still
-helps investigate <i>your</i> setup. The controlled SBC rerun could not isolate the guard's effect.
-</details>
-
-<details>
-<summary><b>My laptop doesn't have the RTL8852CE. Anything here for me?</b></summary>
-The methodology (debugfs coex telemetry, HCI-level AFH programming, stall
-measurement from <code>btmon</code>) transfers to any Realtek combo card of
-the 8852/8922 families and to any "BT dies when Wi-Fi works" investigation.
-The patches are 8852C-specific.
-</details>
-
-<details>
-<summary><b>Why does Windows not have this problem?</b></summary>
-Not established. The Bluetooth and Wi-Fi firmware agree on the coexistence
-protocol on Linux too (v7 / v7 once patch 0003 parses the report). What fails
-on Linux is the driver's TDMA policy command, which the Wi-Fi firmware
-refuses; the Windows driver presumably sends the encoding the firmware
-accepts, but that has not been observed.
-</details>
-
-<details>
-<summary><b>Firmware blobs?</b></summary>
-Never distributed here. Patches and tools only; firmware comes from your
-distro's <code>linux-firmware</code> package (BT side:
-<code>rtl_bt/rtl8852cu_fw_v2</code>, verified identical to upstream HEAD).
-</details>
-
-<details>
-<summary><b>Which kernels/hardware?</b></summary>
-Developed on Ubuntu 24.04 + liquorix 7.0.13, ASUS TUF Gaming F16 (FX608JHR,
-Foxconn RTL8852CE, BT USB ID 0489:e122). Patches are source-level and should
-apply to nearby kernel versions; the coex findings apply to the whole
-RTL8852C family.
-</details>
-
-## Roadmap
-
-- [x] Instrumented driver pipeline (patch → build → verified module swap)
-- [x] Correlated capture harness (HCI ∥ traffic ∥ coex state)
-- [x] Root-cause characterization (121-sample telemetry)
-- [x] Coex policy A/B (5 schemes, objective stall counts)
-- [x] Direct-AFH HCI workaround demonstrated
-- [x] Mask polarity bug found and fixed (v1.0)
-- [x] **Stress-load validation** of the AFH mask (Wi-Fi-only, saturated)
-- [x] **Persistent AFH programming** on channel change / reconnect (`bt-afh-guard`)
-- [x] AAC codec build for PipeWire (less airtime, better sound)
-- [x] **Verified sends** (Command Complete status parsed), **live-map readback** (`--status`), tests + CI for the mask logic (v1.1)
-- [x] **Hold-down** so Wi-Fi flaps no longer drop the mask (v1.1)
-- [x] **Bluetooth → Wi-Fi health tooling** and an **AFH positive control** to test the causal claim (v1.1)
-- [x] **10-minute capture with the guard active** (2026-11-21): 1,099 stalls > 50 ms / 204.9 s starvation **with verified zero-overlap live maps** — overlap was not the bottleneck that night; the 488 comparison is confounded and no guard-vs-no-guard conclusion can be drawn (see [MEASUREMENTS.md](docs/MEASUREMENTS.md))
-- [x] **Root cause of the missing time-division** (2026-11-22): the WL firmware refuses every stock `SET_CX_POLICY` (ret 3, 35/35 on fw 0.27.125.0 and 0.27.129.4); patch 0005's encoding is accepted and the firmware runs the commanded PS-TDMA
-- [x] **Patch 0005 against a mild cliff** (phone hotspot, 2026-11-22): delivery 68%/90% stock → 100%/100% with 0005; ping 9-10 ms → 31-72 ms
-- [x] **The severe cliff under load** (2026-11-22, `coex-aba.sh -l udp -L 25`): stock 0-27% on three APs including 5 GHz; patch 0005 100% on 5 GHz; PS-TDMA 98-100% on 2.4 GHz with the link up
-- [x] **Idle-policy link loss found** (2026-11-22): with 0005, `AUTO_TD20B1` (no power-save handshake) got the laptop deauthenticated every 8-9 s on a campus AP; patch 0006 switches to `PAUTO_TD50B1`
-- [ ] **Verify the 0006 build on a strict 2.4 GHz AP**, with and without load: `coex-aba.sh -r [-l udp -L 25] off assoc-v3 off assoc off assoc-v3 off assoc off`, needing 0 link events in the `assoc` windows
-- [x] **Slot-table encoding found** (2026-11-23, diagnostic patch 0007): only a 3-byte-header TLV with version 2 is accepted; `SET_SLOT_TABLE` is refused too, so the firmware runs its own slot defaults
-- [ ] Slot-table field order for version 2 (not determined; no slot change proposed); Wi-Fi capacity (not just a fixed load) under PS-TDMA
-- [ ] Run the 3-condition Wi-Fi health protocol and the AFH positive control on hardware
-- [x] **Upstream checked** (2026-11-23, source reading): mainline v7.3+ already has an RTL8852C entry for firmware 0.27.97+ with the TDMA encoding of patch 0005 and the version-2 slot encoding, so 0005/0007 are not needed upstream; not yet run on a v7.3 kernel here
-- [ ] Send the drafted RFC for patch 0006 (the idle policy is unchanged upstream) after the strict-AP test; run a v7.3+ kernel on this hardware
-
-## Contributing
-
-Issue reports with a `btc_info` dump (after building patch 0001) are gold —
-they map the handshake gap across hardware variants. See
-[`CONTRIBUTING.md`](CONTRIBUTING.md).
-
-## Crediting this work
-
-If this repository helps your research, debugging, or a patch of your own,
-a link back or a citation (see [`CITATION.cff`](CITATION.cff), rendered by
-GitHub's "Cite this repository" button) is appreciated.
-
-## Author
-
-**Hamza Gouda** — investigation, hardware experiments, measurements, and
-tooling. Every number in these docs is reproducible from the scripts and raw
-telemetry in [`data/`](data/).
-
-If this repository diagnosed or fixed your laptop, please **star it** and
-share your `btc_info` dump and test conditions so compatibility can be checked
-on additional laptops.
-
-Scripts and docs are GPL-2.0-only; the kernel patches are GPL-2.0-only OR
-BSD-3-Clause, matching the upstream driver. See [`LICENSES/`](LICENSES/README.md).
-**No firmware blobs are or will ever be distributed here.**
+- **Hardware telemetry:** Run `sudo bash scripts/coex-diag.sh -o diag.txt` (output is sanitized automatically) and open a [Hardware Report](.github/ISSUE_TEMPLATE/hardware_report.yml). See [`CONTRIBUTING.md`](CONTRIBUTING.md).
+- **Citation:** See [`CITATION.cff`](CITATION.cff) (rendered by GitHub's *Cite this repository* button).
+- **Author:** Hamza Gouda (`hraafat357@gmail.com`).
+- **Licensing:** Scripts, systemd unit, docs, and data are `GPL-2.0-only` ([`LICENSE`](LICENSE)); kernel patches and DKMS config are dual-licensed `GPL-2.0-only OR BSD-3-Clause` matching upstream `rtw89` ([`LICENSES/README.md`](LICENSES/README.md)). **No proprietary firmware blobs are distributed in this repository.**

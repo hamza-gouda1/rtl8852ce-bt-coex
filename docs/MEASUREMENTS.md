@@ -6,16 +6,23 @@ SBC-XQ ~456 kbps), 2.4 GHz-only networks. Stall = ACL delivery gap > 50 ms.
 
 ## Environment facts (btc_info telemetry, 121 samples / 10 min)
 
+> **Retrospective note (22 Nov breakthrough):** This pre-fix snapshot table
+> reflects two driver-side parser artifacts identified later: `BT FW coex: 0`
+> and `AFH map: empty` were caused by an MREG report length mismatch dropping
+> subsequent C2H reports (fixed in patch `0003`; firmware actually reports
+> `7/7` and a populated AFH map). Only `fcxtdma: 4/3` and `A2DP mailbox`
+> NACKs reflected the real underlying failure.
+
 | Field | Value |
 |---|---|
 | Coex driver version | 9.0.0 |
 | Wi-Fi FW coex | 7.12.0 (Match) |
-| BT FW coex | **0 (Mismatch, desired 7)** — 121/121 samples |
-| AFH map | **empty** — 121/121 samples |
+| BT FW coex | **0 (parser artifact from MREG drop; actual FW value is 7)** — 121/121 samples |
+| AFH map | **empty (dropped behind MREG bug; actual FW report populated)** — 121/121 samples |
 | fcxbtcrpt / fcxtdma | 4/4 ✓, 4/3 (fw4 vs drv3 mismatch) |
 | fcxslots/fcxcysta/fcxstep/fcxbtafh/... | **0** (unsupported by Wi-Fi FW) |
-| A2DP mailbox | NACKs 2,565 → 41,154 over capture (~50% of tx) |
-| Active TDMA policy | `AUTO_TD20B1` (policy_type 1282, W1:B1 = 20:200 ms) |
+| A2DP mailbox | NACKs 2,565 → 41,154 over capture (53.4% of 77,087 cumulative tx) |
+| Active TDMA policy | `AUTO_TD20B1` (driver desired; FW actually stayed `type:0` because `SET_CX_POLICY` returned `ret 3`) |
 
 ## Phase-1 baseline (600 s, Wi-Fi idle-ish, 37,149 ACL frames)
 
@@ -26,7 +33,13 @@ SBC-XQ ~456 kbps), 2.4 GHz-only networks. Stall = ACL delivery gap > 50 ms.
 | Worst gap | 541.9 ms |
 | HCI anomalies (disconnects/mode changes) | 0 |
 
-## Coex policy A/B (5 × 50 s, `btc_policy_override`)
+## Coex policy A/B (5 × 50 s, `btc_policy_override`, stock FW encoding)
+
+> **Retrospective note:** On this unpatched build (`fcxtdma` drv=3 vs fw=4),
+> every `SET_CX_POLICY` H2C was refused by Wi-Fi firmware with `ret 3`, so
+> none of these overrides actually changed firmware TDMA state (all windows
+> remained `type:0` underneath). Saved for historical completeness; see the
+> 22 Nov and 2026-12-07 sections below for verified post-patch results.
 
 | Phase | Policy | stalls/s | starved s | max gap |
 |---|---|---:|---:|---:|
@@ -141,8 +154,8 @@ Reading:
 
 ## Wi-Fi association cliff (2026-11-21, evening, new AP)
 
-Same laptop and earbuds, now on a **different access point** ("Beanos",
-channel 4 / 20 MHz — the laptop's own "Hamza" AP on channel 1 the night
+Same laptop and earbuds, now on a **different access point** ("cafe AP",
+channel 4 / 20 MHz — vs. the laptop's own "test AP" on channel 1 the night
 before), audio on SBC-XQ (AAC stopped winning negotiation after a Bluetooth
 controller re-init; SBC-XQ is exonerated as a cause — it runs flawlessly
 with Wi-Fi off). The controller's own AFH assessment masked down to 24–41
@@ -197,7 +210,7 @@ harness) and `scripts/btc-h2c-ack-probe.sh` (firmware done-ack codes with
 `debug_mask` FW|BTC). Raw data: `data/coex-aba-*`, `data/btc-h2c-ack-*`
 (MAC addresses masked); each run folder's `NOTE.txt` states its limits.
 
-### Levers that do not help (Beanos, ch 4, 21 Nov 20:04, fw 0.27.125.0)
+### Levers that do not help (cafe AP, ch 4, 21 Nov 20:04, fw 0.27.125.0)
 
 | Window | Packets/s | Stalls > 50 ms | Starvation | Ping loss / avg |
 |---|---:|---:|---:|---|
@@ -291,7 +304,7 @@ btc_info then reads `fcxtdma[4/4]` (previously `[4/3]`).
 
 ### Effect on A2DP delivery: phone hotspot (mild cliff)
 
-22 Nov 02:36, phone hotspot ("Hamza Gouda", ch 13 / 20 MHz), build
+22 Nov 02:36, phone hotspot (ch 13 / 20 MHz), build
 otree-dbg-0005, WL FW 0.27.129.4, SBC-XQ, guard active with 0 live overlap.
 `coex-aba.sh -r off assoc-v3 off assoc off assoc-v3 off assoc off`: the
 stock encoding (`assoc-v3`) and the patch-0005 default (`assoc`) alternate,
@@ -456,6 +469,35 @@ unchanged), WL FW 0.27.129.4, campus AP 2.4 GHz ch 9, A2DP playing.
   a table whose fields the firmware reads in the wrong order could install
   wrong coexistence tables, so no slot encoding change is proposed.
 
+### Live 2.4 GHz 40 MHz verification on hardened `0006` + `0007` build (2026-12-07)
+
+Linux `7.0.13-3-liquorix-amd64`, WL FW `0.27.129.4`, build `otree-dbg-0007`
+(hardened patches `0001`–`0007` with `fcxtdma = 4`), `home-ap-2g` (2.4 GHz
+ch 3, 2422 MHz, 40 MHz width, `-33` to `-38 dBm`), Soundcore P40i A2DP streaming,
+`bt-afh-guard` active (`0` live overlap).
+
+#### Run 1 — Idle Wi-Fi A/B (`data/link-soak-20261207-025059`, 25 s windows)
+
+| `btc_policy_override` | A2DP Packets (Rate) | Stalls > 50 ms | Link Events | Firmware TDMA | `dm_error_map` |
+|---|---|---:|---:|---|---|
+| `-1` (driver default `0006`) | 3125 (65.1 kB/s) | **0** | 0 | `type1 / rxfl0 / pol1539` (`PAUTO_TDW1B1`) | `0x0` |
+| `1282` (`AUTO_TD20B1`) | 3122 (65.1 kB/s) | **0** | 0 | `type2 / rxfl0 / pol1282` | `0x0` |
+| `1536` (`PAUTO_TD50B1`) | 3123 (65.1 kB/s) | **0** | 0 | `type2 / rxfl0 / pol1536` | **`0x100` (`TDMA_NONSYNC`)** |
+
+#### Run 2 — 25 Mbit/s UDP Wi-Fi load + ping (`data/link-soak-20261207-025245`, 20 s windows)
+
+| `btc_policy_override` | A2DP Packets (Rate) | Stalls > 50 ms | UDP Rate | Ping Loss / Avg | Link Events | Firmware TDMA |
+|---|---|---:|---:|---|---:|---|
+| `-1` (`PAUTO_TDW1B1`) | 2498 (65.1 kB/s, **100%**) | **0** | 3351 kB/s | 0% / 70.631 ms | 0 | `type2 / rxfl0 / pol1539` |
+| `1536` (`PAUTO_TD50B1`) | 2500 (65.1 kB/s, **100%**) | **0** | 3068 kB/s | 0% / 63.066 ms | 0 | `type2 / rxfl0 / pol1536` |
+
+- **Empirical finding (`fcxslots = 1` vs `W1` slot mutation):** Switching `W1`
+  slot duration (`20 ms <-> 50 ms`) triggers `_append_slot()` in `rtw89` to send
+  a slot TLV formatted for `fcxslots = 1`, which FW `0.27.129.4` refuses
+  (`dm_error_map:0x100` `BTC_DCNT_TDMA_NONSYNC`) while still accepting the TDMA
+  TLV. Mainline Linux `v7.3+` avoids this mismatch because it pairs
+  `.fcxtdma = 4` with `.fcxslots = 2`.
+
 ### Not yet measured
 
 - **Patch 0006 on the AP that deauthenticated the station.** The campus
@@ -470,7 +512,7 @@ unchanged), WL FW 0.27.129.4, campus AP 2.4 GHz ch 9, A2DP playing.
   One patch-0005 reconnect on the campus AP failed for 40 s; the stock
   build also timed out its first authentication on every reconnect there,
   so the AP is slow to authenticate anyway. Not separated.
-- **The original hostile AP (Beanos).** The load runs reproduce a cliff as
+- **The original cafe AP.** The load runs reproduce a cliff as
   deep as it, on three APs, but not that AP itself.
 - **The driver's slot table in effect.** Every measurement ran with the
   firmware's own slot defaults (driver slot TLVs refused). Upstream v7.3+
@@ -493,4 +535,5 @@ unchanged), WL FW 0.27.129.4, campus AP 2.4 GHz ch 9, A2DP playing.
 ## Interpretation
 
 See `ROOT-CAUSE.md`. Raw telemetry: `data/coex_state-121snapshots.log.gz`
-(btc_info dumps, 5 s cadence), `data/stall-buckets-phase1.txt`.
+(btc_info dumps, 5 s cadence), `data/guard-active-20261121-acl.txt.gz`
+(23,143-line phase-1/guard-active ACL capture).

@@ -1,11 +1,12 @@
 name: Bug report
-description: A script or service did not do what the documentation says
+description: Report a bug in a script, patch, DKMS config, or systemd unit
 labels: [bug]
 body:
   - type: input
     id: model
     attributes:
-      label: Laptop model, kernel version, distribution
+      label: Laptop model, kernel version, distribution, and loaded rtw89 version
+      placeholder: e.g. 7.0.13-3-liquorix-amd64, stock or otree-dbg-0007
     validations: {required: true}
   - type: textarea
     id: what
@@ -15,6 +16,6 @@ body:
   - type: textarea
     id: logs
     attributes:
-      label: Script output or logs
-      description: Most scripts write logs on failure. Remove anything personal.
+      label: Sanitized diagnostic output or failure logs
+      description: Run `sudo bash scripts/coex-diag.sh` (auto-scrubbed) or attach failure logs with personal identifiers removed.
       render: text

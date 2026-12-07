@@ -1,42 +1,48 @@
 # Contributing
 
-The single most valuable contribution is **telemetry from hardware we
-haven't seen yet**.
+Telemetry and verification results across additional RTL8852CE (and sibling
+RTL8852B/8851B/8922A) laptops and access points are the most valuable
+contributions.
 
-## The gold: `btc_info` dumps
+## Submitting Hardware Diagnostics
 
-If you have an RTL8852CE (or 8852B/8851B — the policy-encoding problem may
-be family-wide), build patches 0001-0004 against your kernel source and
-post:
+Run the read-only collector (`scripts/coex-diag.sh` automatically scrubs MACs,
+SSIDs, hostnames, and RFC1918/campus IPs before saving):
 
 ```bash
-sudo cat /sys/kernel/debug/rtw89/btc_info > btc_info-<laptop-model>.txt
+sudo bash scripts/coex-diag.sh -o diag-report.txt
+```
+
+If you built the instrumented `0001`–`0006` driver on a `< 7.3` kernel, also
+attach `btc_h2c_ack` probe output:
+
+```bash
 sudo bash scripts/btc-h2c-ack-probe.sh 0:-1:N 7:4:N
 ```
 
-What matters: the `WL_FW:` and `fcxtdma[x/y]` values, the `[tdma_policy]`
-line, and whether the probe shows `ret3` for the stock encoding and `ret0`
-for the v7/version-4 one. (`BT_FW_coex:0` and an empty `afh_map` without
-patch 0003 are a parsing artifact.) Attach it to an issue with your laptop
-model, kernel version, and `linux-firmware` package version.
+What helps most:
+- Kernel version (`uname -r`) and WL firmware version (`WL_FW:` or `dmesg`)
+- PCI/USB IDs (`10ec:c852`, BT USB ID)
+- `fcxtdma[x/y]`, `[tdma_policy]`, and whether `0:-1:N` shows `ret3` while `7:4:N` shows `ret0`
+- AP band (`2.4 GHz` vs `5 GHz` / `6 GHz`) and channel width (`20`/`40`/`80 MHz`)
 
-## Bug reports
+Open a [Hardware Report](.github/ISSUE_TEMPLATE/hardware_report.yml) issue and
+review the output before uploading.
 
-- Run the failing script with its built-in diagnostics (most scripts write
-  logs on failure) and attach them.
-- For audio-stutter reports: a `scripts/capture-10min.sh` run during
-  actual stutter is worth a thousand "it stutters sometimes".
+## Bug Reports & Audio Captures
 
-## Patch guidelines
+- Attach failure diagnostics written by the script (e.g. `swap-failure.log` or
+  `coex-diag.sh` output).
+- For Bluetooth audio stutter measurements, use `scripts/hci-acl-capture.py` +
+  `scripts/analyze-stalls.sh` (or `scripts/coex-aba.sh`), which replace
+  `btmon` on systems where `btmon` aborts on BlueZ A2DP streams.
 
-- Patches target the vanilla kernel.org source for the version named in
-  the filename; each patch must apply with `patch -p1` from the kernel
-  root and be verified against a real build.
-- Match upstream style; explain *why* in the commit message, *what
-  broke* without it.
+## Patch & Script Standards
 
-## Code style
-
-Scripts are POSIX-leaning bash with `set -u`, SCRIPT_DIR-anchored paths,
-and full-set verification for any destructive operation. Every script
-that modifies system state must back up and be able to roll back.
+- Kernel patches in `patches/` must pass `scripts/checkpatch.pl --strict --no-tree`,
+  apply cleanly via `git am` (with `wifi: rtw89:` subject prefix and
+  `Signed-off-by:` above `---`), and build cleanly with `W=1`.
+- Shell scripts must pass `shellcheck` (default severity) and `bash -n`, use
+  `SCRIPT_DIR`-anchored paths, never embed proprietary firmware blobs, and
+  sanitize PII in any committed `data/` or `tests/fixtures/` files.
+- Run `./tests/run.sh` before submitting pull requests.

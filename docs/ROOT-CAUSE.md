@@ -14,15 +14,16 @@ selects the PS-TDMA idle policy (firmware readback, 23 Nov); on the AP that
 dropped the station it is **not yet verified**.
 Evidence: [MEASUREMENTS.md](MEASUREMENTS.md#why-time-division-never-ran-2026-11-22).
 
-**Upstream (source reading, 2026-11-23, not run).** Mainline Linux has an
-RTL8852C `ver_defs` entry for firmware 0.27.97.0 and newer since
-**v7.3-rc1**, with `.fcxtdma = 4` (the TDMA encoding patch 0005 found) and
+**Upstream (source reading, 2026-11-23, not run).** Mainline Linux has RTL8852C
+`ver_defs` entries for firmware `0.27.97.0` and `0.27.130.1` since
+**v7.3-rc1**, with `.fcxtdma = 4` (the TDMA encoding patch 0005 found),
 `.fcxslots = 2` (the slot encoding found on 23 Nov, sent in the
-`{dur, cxtype, cxtbl}` field order). So on a v7.3+ kernel with this
-firmware the stock driver should get both commands accepted without patches
-0005/0007; this was not tested here (the laptop runs 7.0.13). The idle
-A2DP policy is still `AUTO_TD20B1` in the rtw-next tree of 23 Nov, so
-patch 0006 is still relevant upstream; an RFC is drafted, not sent.
+`{dur, cxtype, cxtbl}` field order), and `.fcxmreg = 2` (matching the longer
+MREG firmware report). So on a v7.3+ kernel with this firmware the stock
+driver should get both commands accepted without patches 0005/0007; this was
+not tested here (the laptop runs 7.0.13). The idle A2DP policy is still
+`AUTO_TD20B1` in the `rtw-next` tree (`8b29fd95e2d3`), so patch 0006 is
+staged as a standalone upstream RFC (see [UPSTREAMING.md](UPSTREAMING.md)).
 
 ## Hardware topology
 
@@ -52,11 +53,13 @@ mailbox statistics, AFH maps.
    The whole-table `SET_SLOT_TABLE` (func 1), sent only at init, is
    refused as well (37 of 37 on 23 Nov), so no driver slot table ever
    reaches the firmware.
-2. **So TDMA never runs.** With the firmware TDMA report enabled, it reads
-   `type:0, rx_flow_ctrl:0` in 14 of 14 snapshots while the driver commands
-   PS-TDMA, and the NULL-STA report shows 0 null frames sent. Coexistence on
-   the shared antenna is left to per-packet PTA arbitration, with nothing
-   reserving air time for Bluetooth or holding the AP's downlink.
+2. **So TDMA never runs.** With the firmware TDMA report enabled (`btc_rpt_wl_all`,
+   `rpt_map=0x75`/`0x77`), all 22 snapshots recorded while associated (9 in
+   `coex-aba-20261122-020058` and 13 across `btc-h2c-ack-20261122-020643..021108`)
+   read `type:0, rx_flow_ctrl:0` while the driver commanded PS-TDMA, and the
+   NULL-STA report showed 0 null frames sent. Coexistence on the shared antenna
+   is left to per-packet PTA arbitration, with nothing reserving air time for
+   Bluetooth or holding the AP's downlink.
 3. **The cause is the encoding.** rtw89 encodes the 8852C TDMA policy as v3
    (2-byte TLV header, version-prefixed 12-byte body). The firmware reports
    its TDMA struct as version 4 and accepts only the 3-byte TLV header with a
@@ -78,11 +81,15 @@ mailbox statistics, AFH maps.
    2.4 GHz (hotspot, policy forced at runtime): 98-100% in 5 windows, load
    carried, ping 60-101 ms, no link events. Without load, a phone hotspot
    gave stock 68% / 90% and patch 0005 100% / 100%.
-6. **Not yet shown:** patch 0006 as a build and on the AP that dropped the
-   station; the original hostile AP itself; a v7.3+ kernel on this
-   hardware. On 7.0.13 the slot table is still refused (0001-0006 keep
-   the fcxslots 1 encoding), so every measurement here ran with the
-   firmware's own slot defaults (A2DP 98-100% with them).
+6. **Remaining open / out-of-tree coupling:** patch 0006 on the exact 22 Nov
+   campus AP that deauthenticated the station, and booting a mainline `v7.3+`
+   kernel on this hardware. On `7.0.13` (`0001`–`0007`), `fcxslots = 1` stays
+   active, so the driver's slot table is still refused: live 2.4 GHz testing on
+   `2026-12-07` (`data/link-soak-20261207-025059`) confirmed that changing `W1`
+   slot duration (`20 ms <-> 50 ms`) causes `_append_slot()` to attach a refused
+   `fcxslots = 1` slot TLV (`dm_error_map:0x100` `BTC_DCNT_TDMA_NONSYNC`), which
+   is why mainline `v7.3+` pairing `.fcxtdma = 4` with `.fcxslots = 2` is
+   important for `PAUTO_TD50B1`.
 
 ## Earlier observations, superseded
 
@@ -106,7 +113,7 @@ record, with what they turned out to mean:
 - *"~50% of A2DP mailbox messages NACKed"*: still observed; its meaning is
   not established.
 
-## Why audio stutters
+## Why audio stutters (historical & bounded context)
 
 The initial 600-second capture contained 37,149 ACL frames and 488 delivery
 gaps over 50 ms, totaling 74 seconds of gaps. These host-level delivery gaps
@@ -128,7 +135,7 @@ zero measured Wi-Fi overlap in the live link maps. It could not isolate the
 workaround's effect. Additional hardware and a test that produces distinct
 live maps are needed to test that causal explanation.
 
-## The workaround
+## Optional userspace AFH workaround (historical & bounded context)
 
 BT controllers accept their channel-avoidance map directly from the host via a
 standard HCI command — `Set AFH Host Channel Classification` (OGF 0x03, OCF
