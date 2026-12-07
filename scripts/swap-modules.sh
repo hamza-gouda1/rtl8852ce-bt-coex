@@ -106,7 +106,7 @@ diag() {
         echo "--- modinfo -n:"
         for m in "${MODS[@]}"; do modinfo -n "$m" 2>&1 || true; done
         echo "--- Secure Boot / Lockdown:"
-        command -v mokutil >/dev/null 2>&1 && mokutil --sb-state 2>&1 || true
+        if command -v mokutil >/dev/null 2>&1; then mokutil --sb-state 2>&1 || true; fi
         cat /sys/kernel/security/lockdown 2>/dev/null || true
         echo "--- /sys/kernel/debug top level:"
         ls -la /sys/kernel/debug/ 2>&1 || true
@@ -115,7 +115,7 @@ diag() {
         echo "--- driver binding:"
         local ifc
         ifc=$(detect_iface)
-        [ -n "$ifc" ] && readlink -f "/sys/class/net/$ifc/device/driver" 2>&1 || true
+        if [ -n "$ifc" ]; then readlink -f "/sys/class/net/$ifc/device/driver" 2>&1 || true; fi
         for m in /sys/module/*; do
             case ${m##*/} in *rtw89*|*mac80211*) echo "${m##*/}" ;; esac
         done
@@ -163,7 +163,7 @@ rollback() {
 }
 
 [ "$(id -u)" -eq 0 ] || { echo "run with sudo"; exit 1; }
-[ ! -L "$WORK" ] && [ ! -L "$BACKUP" ] || { echo "[FAIL] refusing symlinked WORK/BACKUP dir"; exit 1; }
+if [ -L "$WORK" ] || [ -L "$BACKUP" ]; then echo "[FAIL] refusing symlinked WORK/BACKUP dir"; exit 1; fi
 if [ "$RESTORE" -eq 0 ]; then
     if [ "$(printf '7.3\n%s\n' "$KBASE" | sort -V | head -n1)" = "7.3" ] && [ "$FORCE" -ne 1 ]; then
         echo "[FAIL] kernel $KVER >= 7.3 already includes RTL8852C TDMA/slot encodings;"

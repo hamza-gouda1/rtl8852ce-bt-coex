@@ -181,7 +181,7 @@ fi
 
 if [ -n "$OUTFILE" ]; then
     cp "$TMP" "$OUTFILE"
-    [ -n "${SUDO_USER:-}" ] && chown "$SUDO_USER": "$OUTFILE" 2>/dev/null || true
+    if [ -n "${SUDO_USER:-}" ]; then chown "$SUDO_USER": "$OUTFILE" 2>/dev/null || true; fi
     echo "[*] diagnostic report written to $OUTFILE"
 else
     cat "$TMP"

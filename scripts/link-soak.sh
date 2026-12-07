@@ -73,13 +73,13 @@ RPT0=$(cat "$RPT_P" 2>/dev/null || echo N)
 LOADPID=""
 
 cleanup() {
-    [ -n "$LOADPID" ] && kill "$LOADPID" 2>/dev/null || true
+    if [ -n "$LOADPID" ]; then kill "$LOADPID" 2>/dev/null || true; fi
     echo "${POL0:--1}" > "$P" 2>/dev/null || true
-    [ -w "$RPT_P" ] && echo "${RPT0:-N}" > "$RPT_P" 2>/dev/null || true
+    if [ -w "$RPT_P" ]; then echo "${RPT0:-N}" > "$RPT_P" 2>/dev/null || true; fi
     if [ "$SCRUB" -eq 1 ] && [ -f "$REPO/scripts/sanitize-telemetry.py" ]; then
         python3 "$REPO/scripts/sanitize-telemetry.py" --in-place "$OUT" >/dev/null 2>&1 || true
     fi
-    [ -n "${SUDO_USER:-}" ] && chown -R "$SUDO_USER": "$OUT" 2>/dev/null || true
+    if [ -n "${SUDO_USER:-}" ]; then chown -R "$SUDO_USER": "$OUT" 2>/dev/null || true; fi
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
