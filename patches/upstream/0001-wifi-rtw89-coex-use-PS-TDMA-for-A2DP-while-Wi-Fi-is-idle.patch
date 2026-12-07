@@ -1,0 +1,57 @@
+From e4000f6be82a2183b08ebaf5810835cc50f0fe22 Mon Sep 17 00:00:00 2001
+From: Hamza Gouda <hraafat357@gmail.com>
+Date: Mon, 23 Nov 2026 12:34:06 +0200
+Subject: [PATCH RFC rtw-next] wifi: rtw89: coex: use PS-TDMA for A2DP while
+ Wi-Fi is idle
+
+With BT A2DP active and Wi-Fi rated idle, _action_bt_a2dp() selects
+BTC_CXP_AUTO_TD20B1: auto-slot TDMA with a 20 ms WL slot per up to
+BTC_B1_MAX ms of BT and rx flow control off. The AP is never told that
+the station is away, keeps transmitting into BT slots and gets no
+acknowledgment.
+
+On RTL8852CE (WL firmware 0.27.129.4, TDMA TLV encoded as for the
+0.27.97 ver_defs entry: 3-byte header, version 4, which the firmware
+accepts) one campus AP deauthenticated the station with reason 7 (class
+3 frame from a non-associated station) 8-9 s after every association
+while this policy ran, with and without traffic. With the firmware
+refusing the policy (the encoding of the 0.27.57 entry) the same AP never
+did, but A2DP then starved under Wi-Fi load.
+
+Use BTC_CXP_PAUTO_TD50B1 instead: the same auto-slot scheme with the
+null-frame handshake, so the AP buffers during BT slots, and a 50 ms WL
+slot. When Wi-Fi is busy the driver already picks PAUTO_TDW1B1, and
+sibling actions _action_bt_a2dp_hid() and _action_bt_a2dp_pan() already
+use PS-TDMA variants for BTC_WIDLE, making _action_bt_a2dp() the only
+A2DP path selecting BTC_CXP_AUTO_TD20B1.
+
+Tested on RTL8852CE only, on kernel 7.0.13 with the TDMA encoding
+backported. Forced on two other APs (phone hotspot 2.4 GHz, campus AP
+2.4 GHz), PAUTO_TD50B1 delivered 98-100% of the Wi-Fi-off A2DP rate
+with 0 link events, idle and under a 25 Mbit/s UDP load; the build with
+this change selects it for Wi-Fi idle. Not yet verified on the exact AP
+that deauthenticated the station. In those runs the slot table was still
+refused by the firmware (fcxslots 1 encoding), so the firmware's own
+slot durations were in use; with fcxslots 2 the driver's 50 ms WL slot
+would apply.
+
+Signed-off-by: Hamza Gouda <hraafat357@gmail.com>
+---
+ drivers/net/wireless/realtek/rtw89/coex.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/net/wireless/realtek/rtw89/coex.c b/drivers/net/wireless/realtek/rtw89/coex.c
+index 751ad0c..62d2840 100644
+--- a/drivers/net/wireless/realtek/rtw89/coex.c
++++ b/drivers/net/wireless/realtek/rtw89/coex.c
+@@ -6245,7 +6245,7 @@ static void _action_bt_a2dp(struct rtw89_dev *rtwdev)
+ 			_set_policy(rtwdev, BTC_CXP_AUTO_TDW1B1, BTC_ACT_BT_A2DP);
+ 		break;
+ 	case BTC_WIDLE:  /* wl-idle + bt-A2DP */
+-		_set_policy(rtwdev, BTC_CXP_AUTO_TD20B1, BTC_ACT_BT_A2DP);
++		_set_policy(rtwdev, BTC_CXP_PAUTO_TD50B1, BTC_ACT_BT_A2DP);
+ 		break;
+ 	}
+ }
+-- 
+2.43.0

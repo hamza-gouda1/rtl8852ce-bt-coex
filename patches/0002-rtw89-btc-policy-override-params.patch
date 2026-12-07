@@ -1,17 +1,31 @@
+From abff0fd2713a1d3ecc9c72afe019cb973ec8bbb0 Mon Sep 17 00:00:00 2001
 From: Hamza Gouda <hraafat357@gmail.com>
-Subject: [PATCH] rtw89: btc policy override params
+Date: Mon, 7 Dec 2026 02:42:35 +0200
+Subject: [PATCH] wifi: rtw89: coex: add A2DP policy override diagnostic
+ parameters
 
+Add runtime module parameters btc_policy_override and btc_w1_dur_ms
+for out-of-tree coexistence experiments, allowing A2DP policies and
+TDW1B1 WLAN slot durations to be exercised without rebuilding the
+module. Defaults preserve stock driver behavior.
+
+Signed-off-by: Hamza Gouda <hraafat357@gmail.com>
+---
+ drivers/net/wireless/realtek/rtw89/coex.c | 22 +++++++++++++++++++++-
+ 1 file changed, 21 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/net/wireless/realtek/rtw89/coex.c b/drivers/net/wireless/realtek/rtw89/coex.c
+index 0f7ae57..f73d37b 100644
 --- a/drivers/net/wireless/realtek/rtw89/coex.c
 +++ b/drivers/net/wireless/realtek/rtw89/coex.c
-@@ -4889,6 +4889,17 @@
+@@ -4889,16 +4889,36 @@ static void _action_bt_hid(struct rtw89_dev *rtwdev)
  	_set_policy(rtwdev, policy_type, BTC_ACT_BT_HID);
  }
  
 +static int _btc_policy_override = -1;
 +module_param_named(btc_policy_override, _btc_policy_override, int, 0644);
 +MODULE_PARM_DESC(btc_policy_override,
-+		 "Force coex policy type for the BT A2DP action (-1 = auto). "
-+		 "Values are BTC_CXP_* enums, e.g. 1282=AUTO_TD20B1, 1283=AUTO_TDW1B1, 0=OFF_BT");
++		 "Force A2DP coex policy (-1=auto; BTC_CXP_* enum e.g. 1282, 1283, 1536, 0)");
 +
 +static int _btc_w1_dur = 20;
 +module_param_named(btc_w1_dur_ms, _btc_w1_dur, int, 0644);
@@ -21,23 +35,27 @@ Subject: [PATCH] rtw89: btc policy override params
  static void _action_bt_a2dp(struct rtw89_dev *rtwdev)
  {
  	struct rtw89_btc *btc = &rtwdev->btc;
-@@ -4896,8 +4907,16 @@
+ 	struct rtw89_btc_dm *dm = &btc->dm;
++	int w1_dur = READ_ONCE(_btc_w1_dur);
++	int policy = READ_ONCE(_btc_policy_override);
  
  	_set_ant(rtwdev, NM_EXEC, BTC_PHY_ALL, BTC_ANT_W2G);
  
 -	dm->slot_dur[CXST_W1] = 20;
-+	if (_btc_w1_dur > 0 && _btc_w1_dur <= 100)
-+		dm->slot_dur[CXST_W1] = _btc_w1_dur;
++	if (w1_dur > 0 && w1_dur <= 100)
++		dm->slot_dur[CXST_W1] = w1_dur;
 +	else
 +		dm->slot_dur[CXST_W1] = 20;
  	dm->slot_dur[CXST_B1] = BTC_B1_MAX;
-+
-+	if (_btc_policy_override >= 0) {
-+		_set_policy(rtwdev, _btc_policy_override, BTC_ACT_BT_A2DP);
+ 
++	if (policy >= 0 && policy <= U16_MAX) {
++		_set_policy(rtwdev, policy, BTC_ACT_BT_A2DP);
 +		return;
 +	}
- 
++
  	switch (btc->cx.state_map) {
  	case BTC_WBUSY_BNOSCAN: /* wl-busy + bt-A2DP */
+ 		_set_policy(rtwdev, BTC_CXP_PAUTO_TDW1B1, BTC_ACT_BT_A2DP);
+-- 
+2.43.0
 
-Signed-off-by: Hamza Gouda <hraafat357@gmail.com>

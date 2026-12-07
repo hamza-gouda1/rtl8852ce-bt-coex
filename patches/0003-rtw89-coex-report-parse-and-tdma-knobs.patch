@@ -1,5 +1,8 @@
+From 36fe87f0b0fef32fa4dd15abb4959eb104b0eb21 Mon Sep 17 00:00:00 2001
 From: Hamza Gouda <hraafat357@gmail.com>
-Subject: [PATCH] rtw89: coex: keep parsing after a length-mismatched report; add TDMA diagnostic knobs
+Date: Mon, 7 Dec 2026 02:42:49 +0200
+Subject: [PATCH] wifi: rtw89: coex: skip mismatched reports and add TDMA
+ diagnostic knobs
 
 On RTL8852C (WL FW 0.27.125.0) every MREG report arrives with a length
 that differs from sizeof(struct rtw89_btc_fbtc_mreg_val_v1), and
@@ -9,14 +12,21 @@ follow MREG, so the driver never saw them (btc_info: BT_FW_coex:0,
 fcxbtver[0/1], empty afh_map). Consume the mismatched report instead.
 
 Investigation-only knobs:
-  btc_rpt_wl_all  request the firmware TDMA + CYCLE reports
-  btc_tdma_fver   override the TDMA TLV version byte
-  btc_tdma_fmt    pick the TDMA TLV encoding (1, 3 or 7)
+  btc_rpt_wl_all      request the firmware TDMA + CYCLE reports
+  btc_tdma_fver       override the TDMA TLV version byte
+  btc_tdma_fmt        pick the TDMA TLV encoding (1, 3 or 7)
   btc_policy_no_slot  send SET_CX_POLICY without the slot-table TLV
 
+Signed-off-by: Hamza Gouda <hraafat357@gmail.com>
+---
+ drivers/net/wireless/realtek/rtw89/coex.c | 63 +++++++++++++++++++++--
+ 1 file changed, 58 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/net/wireless/realtek/rtw89/coex.c b/drivers/net/wireless/realtek/rtw89/coex.c
+index f73d37b..97c0440 100644
 --- a/drivers/net/wireless/realtek/rtw89/coex.c
 +++ b/drivers/net/wireless/realtek/rtw89/coex.c
-@@ -1693,7 +1693,13 @@
+@@ -1693,7 +1693,13 @@ static u32 _chk_btc_report(struct rtw89_dev *rtwdev,
  			    __func__, rpt_type, rpt_len, pcinfo->req_len);
  
  		pcinfo->valid = 0;
@@ -31,7 +41,7 @@ Investigation-only knobs:
  	} else if (!pfinfo || !rpt_content || !pcinfo->req_len) {
  		pfwinfo->err[BTFRE_EXCEPTION]++;
  		pcinfo->valid = 0;
-@@ -2216,6 +2222,29 @@
+@@ -2216,6 +2222,29 @@ static void _parse_btc_report(struct rtw89_dev *rtwdev,
  #define BTC_TLV_HDR_LEN 2
  #define BTC_TLV_HDR_LEN_V7 3
  
@@ -61,27 +71,31 @@ Investigation-only knobs:
  static void _append_tdma(struct rtw89_dev *rtwdev)
  {
  	struct rtw89_btc *btc = &rtwdev->btc;
-@@ -2226,33 +2255,42 @@
+@@ -2226,33 +2255,46 @@ static void _append_tdma(struct rtw89_dev *rtwdev)
  	struct rtw89_btc_fbtc_tdma *v;
  	struct rtw89_btc_fbtc_tdma_v3 *v3;
  	u16 len = btc->policy_len;
-+	int fmt = (_btc_tdma_fmt == 1 || _btc_tdma_fmt == 3 || _btc_tdma_fmt == 7) ?
-+		  _btc_tdma_fmt : ver->fcxtdma;
++	int tdma_fmt = READ_ONCE(_btc_tdma_fmt);
++	int tdma_fver = READ_ONCE(_btc_tdma_fver);
++	int fmt = (tdma_fmt == 1 || tdma_fmt == 3 || tdma_fmt == 7) ?
++		  tdma_fmt : ver->fcxtdma;
++	u8 fver = (tdma_fver >= 0 && tdma_fver <= U8_MAX) ?
++		  (u8)tdma_fver : ver->fcxtdma;
  
  	if (!btc->update_policy_force &&
-+	    _btc_tdma_fver == _btc_tdma_fver_sent &&
-+	    _btc_tdma_fmt == _btc_tdma_fmt_sent &&
++	    tdma_fver == _btc_tdma_fver_sent &&
++	    tdma_fmt == _btc_tdma_fmt_sent &&
  	    !memcmp(&dm->tdma, &dm->tdma_now, sizeof(dm->tdma))) {
  		rtw89_debug(rtwdev,
  			    RTW89_DBG_BTC, "[BTC], %s(): tdma no change!\n",
  			    __func__);
  		return;
  	}
-+	_btc_tdma_fmt_sent = _btc_tdma_fmt;
-+	_btc_tdma_fver_sent = _btc_tdma_fver;
++	_btc_tdma_fmt_sent = tdma_fmt;
++	_btc_tdma_fver_sent = tdma_fver;
 +	rtw89_debug(rtwdev, RTW89_DBG_BTC,
 +		    "[BTC], %s(): tlv fmt=%d fver=%d\n", __func__, fmt,
-+		    _btc_tdma_fver >= 0 ? _btc_tdma_fver : ver->fcxtdma);
++		    fmt == 1 ? -1 : fver);
  
  	tlv = (struct rtw89_btc_btf_tlv *)&btc->policy[len];
  	tlv->type = CXPOLICY_TDMA;
@@ -96,7 +110,7 @@ Investigation-only knobs:
  		tlv_v7 = (struct rtw89_btc_btf_tlv_v7 *)&btc->policy[len];
  		tlv_v7->len = sizeof(dm->tdma);
 -		tlv_v7->ver = ver->fcxtdma;
-+		tlv_v7->ver = _btc_tdma_fver >= 0 ? (u8)_btc_tdma_fver : ver->fcxtdma;
++		tlv_v7->ver = fver;
  		tlv_v7->type = CXPOLICY_TDMA;
  		memcpy(tlv_v7->val, &dm->tdma, tlv_v7->len);
  		btc->policy_len += BTC_TLV_HDR_LEN_V7 + tlv_v7->len;
@@ -104,30 +118,35 @@ Investigation-only knobs:
  		tlv->len = sizeof(*v3);
  		v3 = (struct rtw89_btc_fbtc_tdma_v3 *)&tlv->val[0];
 -		v3->fver = ver->fcxtdma;
-+		v3->fver = _btc_tdma_fver >= 0 ? (u8)_btc_tdma_fver : ver->fcxtdma;
++		v3->fver = fver;
  		v3->tdma = dm->tdma;
  		btc->policy_len += BTC_TLV_HDR_LEN + sizeof(*v3);
  	}
-@@ -2368,6 +2406,9 @@
+@@ -2368,6 +2410,9 @@ static void _append_slot(struct rtw89_dev *rtwdev)
  {
  	struct rtw89_btc *btc = &rtwdev->btc;
  
-+	if (_btc_policy_no_slot)
++	if (READ_ONCE(_btc_policy_no_slot))
 +		return;
 +
  	if (btc->ver->fcxslots == 7)
  		_append_slot_v7(rtwdev);
  	else
-@@ -5629,6 +5670,10 @@
+@@ -5630,6 +5675,14 @@ static void _action_common(struct rtw89_dev *rtwdev)
  	else
  		rtw89_btc_fw_en_rpt(rtwdev, RPT_EN_BT_VER_INFO, 0);
  
 +	/* en_rpt is a no-op when the map is unchanged */
-+	rtw89_btc_fw_en_rpt(rtwdev, RPT_EN_TDMA, _btc_rpt_wl_all);
-+	rtw89_btc_fw_en_rpt(rtwdev, RPT_EN_CYCLE, _btc_rpt_wl_all);
++	{
++		bool rpt_wl_all = READ_ONCE(_btc_rpt_wl_all);
++
++		rtw89_btc_fw_en_rpt(rtwdev, RPT_EN_TDMA, rpt_wl_all);
++		rtw89_btc_fw_en_rpt(rtwdev, RPT_EN_CYCLE, rpt_wl_all);
++	}
 +
  	if (dm->run_reason == BTC_RSN_NTFY_INIT ||
  	    dm->run_reason == BTC_RSN_NTFY_RADIO_STATE ||
  	    dm->run_reason == BTC_RSN_NTFY_POWEROFF) {
 -- 
-Signed-off-by: Hamza Gouda <hraafat357@gmail.com>
+2.43.0
+

@@ -1,32 +1,39 @@
+From 4dd975c2da1bff5091cf2f64186d4f6dd8364369 Mon Sep 17 00:00:00 2001
 From: Hamza Gouda <hraafat357@gmail.com>
-Subject: [PATCH] rtw89: coex: add slot-table TLV diagnostic knobs
+Date: Mon, 7 Dec 2026 02:43:44 +0200
+Subject: [PATCH] wifi: rtw89: coex: add slot-table TLV diagnostic knobs
 
 Diagnostic only; defaults leave the driver's behaviour unchanged.
 
 On RTL8852C (WL FW 0.27.125.0 / 0.27.129.4) every SET_CX_POLICY that
-carries slot TLVs is refused (done-ack ret 3), as is every SET_SLOT_TABLE,
-so the firmware runs TDMA with its own slot table. Add module parameters
-to re-encode the slot TLVs in SET_CX_POLICY:
+carries slot TLVs is refused (done-ack ret 3), as is every
+SET_SLOT_TABLE, so the firmware runs TDMA with its own slot table.
+Add module parameters to re-encode the slot TLVs in SET_CX_POLICY:
 
   btc_slot_fmt     0 = per chip, 1 = one 2-byte-header TLV per slot,
                    7 = one 3-byte-header TLV for all slots
   btc_slot_fver    version byte (-1 = btc_ver::fcxslots)
   btc_slot_order7  send each slot as {dur, cxtype, cxtbl}
 
-Any change forces every slot to be re-sent with the next policy. Measured
-2026-11-23 on 0.27.129.4: only btc_slot_fmt=7 btc_slot_fver=2 is accepted
-(ret 0, 12- and 165-byte commands); the field order that version means
-is not determined.
+Any change forces every slot to be re-sent with the next policy.
+Measured 2026-11-23 on 0.27.129.4: only btc_slot_fmt=7
+btc_slot_fver=2 is accepted (ret 0, 12- and 165-byte commands); the
+field order that version means is not determined.
 
+Signed-off-by: Hamza Gouda <hraafat357@gmail.com>
+---
+ drivers/net/wireless/realtek/rtw89/coex.c | 113 +++++++++++++++++++---
+ 1 file changed, 101 insertions(+), 12 deletions(-)
+
+diff --git a/drivers/net/wireless/realtek/rtw89/coex.c b/drivers/net/wireless/realtek/rtw89/coex.c
+index b082c91..4699dd1 100644
 --- a/drivers/net/wireless/realtek/rtw89/coex.c
 +++ b/drivers/net/wireless/realtek/rtw89/coex.c
-@@ -2244,6 +2244,44 @@
+@@ -2255,6 +2255,65 @@ module_param_named(btc_policy_no_slot, _btc_policy_no_slot, bool, 0644);
+ MODULE_PARM_DESC(btc_policy_no_slot,
+ 		 "Leave the slot-table TLV out of SET_CX_POLICY (Y/N), to test the TDMA TLV alone");
  
- static bool _btc_policy_no_slot;
- module_param_named(btc_policy_no_slot, _btc_policy_no_slot, bool, 0644);
-+
-+/*
-+ * Slot-table TLV diagnostics: the firmware refuses SET_CX_POLICY commands
++/* Slot-table TLV diagnostics: the firmware refuses SET_CX_POLICY commands
 + * that carry slot TLVs. These knobs re-encode them; any change forces all
 + * slots to be re-sent with the next policy.
 + */
@@ -47,79 +54,128 @@ is not determined.
 +MODULE_PARM_DESC(btc_slot_order7,
 +		 "Send each slot as {dur, cxtype, cxtbl} (v7 field order) instead of {dur, cxtbl, cxtype}");
 +
-+/* dm->slot holds v1-ordered slots on fcxslots 1 chips; reorder on request */
-+static void _btc_slot_body(struct rtw89_btc *btc, u8 i, void *dst)
++static void _btc_slot_body(struct rtw89_btc *btc, u8 i, void *dst, bool order7)
 +{
 +	const struct rtw89_btc_fbtc_slot *s1 = &btc->dm.slot.v1[i];
-+	struct rtw89_btc_fbtc_slot_v7 s7;
++	const struct rtw89_btc_fbtc_slot_v7 *sv7 = &btc->dm.slot.v7[i];
++	bool src_v7 = (btc->ver->fcxslots == 2 || btc->ver->fcxslots == 7);
 +
-+	if (!_btc_slot_order7 || btc->ver->fcxslots == 7) {
-+		memcpy(dst, &btc->dm.slot.v1[i], sizeof(s7));
++	BUILD_BUG_ON(sizeof(*s1) != sizeof(*sv7));
++
++	if (order7 == src_v7) {
++		memcpy(dst, src_v7 ? (const void *)sv7 : s1, sizeof(*sv7));
 +		return;
 +	}
-+	s7.dur = s1->dur;
-+	s7.cxtype = s1->cxtype;
-+	s7.cxtbl = s1->cxtbl;
-+	memcpy(dst, &s7, sizeof(s7));
++	if (src_v7) {
++		struct rtw89_btc_fbtc_slot out = {
++			.dur = sv7->dur,
++			.cxtbl = sv7->cxtbl,
++			.cxtype = sv7->cxtype,
++		};
++
++		memcpy(dst, &out, sizeof(out));
++	} else {
++		struct rtw89_btc_fbtc_slot_v7 out = {
++			.dur = s1->dur,
++			.cxtype = s1->cxtype,
++			.cxtbl = s1->cxtbl,
++		};
++
++		memcpy(dst, &out, sizeof(out));
++	}
 +}
- MODULE_PARM_DESC(btc_policy_no_slot,
- 		 "Leave the slot-table TLV out of SET_CX_POLICY (Y/N), to test the TDMA TLV alone");
- 
-@@ -2334,9 +2372,9 @@
++
++static u8 _btc_slot_ver(const struct rtw89_btc_ver *ver)
++{
++	int fver = READ_ONCE(_btc_slot_fver);
++
++	return (fver >= 0 && fver <= U8_MAX) ? (u8)fver : ver->fcxslots;
++}
++
+ static void _append_tdma(struct rtw89_dev *rtwdev)
+ {
+ 	struct rtw89_btc *btc = &rtwdev->btc;
+@@ -2346,9 +2405,9 @@ static void _append_slot_v1(struct rtw89_dev *rtwdev)
  		tlv->type = CXPOLICY_SLOT;
  		tlv->len = sizeof(*v);
  
 -		v->fver = btc->ver->fcxslots;
-+		v->fver = _btc_slot_fver >= 0 ? (u8)_btc_slot_fver : btc->ver->fcxslots;
++		v->fver = _btc_slot_ver(btc->ver);
  		v->sid = i;
 -		v->slot = dm->slot.v1[i];
-+		_btc_slot_body(btc, i, &v->slot);
++		_btc_slot_body(btc, i, &v->slot, READ_ONCE(_btc_slot_order7));
  
  		rtw89_debug(rtwdev, RTW89_DBG_BTC,
  			    "[BTC], %s(): slot-%d: dur=%d, table=0x%08x, type=%d\n",
-@@ -2378,7 +2416,7 @@
+@@ -2390,7 +2449,7 @@ static void _append_slot_v7(struct rtw89_dev *rtwdev)
  
  			tlv = (struct rtw89_btc_btf_tlv_v7 *)&btc->policy[len];
  			tlv->type = CXPOLICY_SLOT;
 -			tlv->ver = btc->ver->fcxslots;
-+			tlv->ver = _btc_slot_fver >= 0 ? (u8)_btc_slot_fver : btc->ver->fcxslots;
++			tlv->ver = _btc_slot_ver(btc->ver);
  			tlv->len = sizeof(dm->slot.v7[0]) + BTC_TLV_SLOT_ID_LEN_V7;
  			len += BTC_TLV_HDR_LEN_V7;
  		}
-@@ -2390,8 +2428,7 @@
+@@ -2401,15 +2460,24 @@ static void _append_slot_v7(struct rtw89_dev *rtwdev)
+ 			break;
  		}
  
- 		btc->policy[len] = i; /* slot-id */
+-		btc->policy[len] = i; /* slot-id */
 -		memcpy(&btc->policy[len + 1], &dm->slot.v7[i],
 -		       sizeof(dm->slot.v7[0]));
-+		_btc_slot_body(btc, i, &btc->policy[len + 1]);
- 		len += tlv->len;
+-		len += tlv->len;
++		{
++			bool order7 = READ_ONCE(_btc_slot_order7);
++			struct rtw89_btc_fbtc_slot_v7 s7;
++			const struct rtw89_btc_fbtc_slot *s1;
  
- 		rtw89_debug(rtwdev, RTW89_DBG_BTC,
-@@ -2411,14 +2448,32 @@
+-		rtw89_debug(rtwdev, RTW89_DBG_BTC,
+-			    "[BTC], %s: policy_len=%d, slot-%d: dur=%d, type=%d, table=0x%08x\n",
+-			    __func__, btc->policy_len, i, dm->slot.v7[i].dur,
+-			    dm->slot.v7[i].cxtype, dm->slot.v7[i].cxtbl);
++			btc->policy[len] = i; /* slot-id */
++			_btc_slot_body(btc, i, &s7, order7);
++			memcpy(&btc->policy[len + 1], &s7, sizeof(s7));
++			len += tlv->len;
++
++			s1 = (const struct rtw89_btc_fbtc_slot *)&s7;
++			rtw89_debug(rtwdev, RTW89_DBG_BTC,
++				    "[BTC], %s: policy_len=%d, slot-%d: dur=%d, type=%d, table=0x%08x\n",
++				    __func__, btc->policy_len, i,
++				    le16_to_cpu(s7.dur),
++				    le16_to_cpu(order7 ? s7.cxtype : s1->cxtype),
++				    le32_to_cpu(order7 ? s7.cxtbl : s1->cxtbl));
++		}
+ 		cnt++;
+ 		btc->policy_len = len; /* update total length */
+ 	}
+@@ -2423,14 +2491,35 @@ static void _append_slot_v7(struct rtw89_dev *rtwdev)
  static void _append_slot(struct rtw89_dev *rtwdev)
  {
  	struct rtw89_btc *btc = &rtwdev->btc;
 +	bool force = btc->update_policy_force;
-+	int fmt = (_btc_slot_fmt == 1 || _btc_slot_fmt == 7) ? _btc_slot_fmt :
-+		  (btc->ver->fcxslots == 7 ? 7 : 1);
++	int slot_fmt = READ_ONCE(_btc_slot_fmt);
++	int slot_fver = READ_ONCE(_btc_slot_fver);
++	bool slot_order7 = READ_ONCE(_btc_slot_order7);
++	int fmt = (slot_fmt == 1 || slot_fmt == 7) ? slot_fmt :
++		  ((btc->ver->fcxslots == 2 || btc->ver->fcxslots == 7) ? 7 : 1);
  
- 	if (_btc_policy_no_slot)
+ 	if (READ_ONCE(_btc_policy_no_slot))
  		return;
  
 -	if (btc->ver->fcxslots == 7)
-+	if (_btc_slot_fmt != _btc_slot_fmt_sent ||
-+	    _btc_slot_fver != _btc_slot_fver_sent ||
-+	    _btc_slot_order7 != _btc_slot_order7_sent) {
++	if (slot_fmt != _btc_slot_fmt_sent ||
++	    slot_fver != _btc_slot_fver_sent ||
++	    slot_order7 != _btc_slot_order7_sent) {
 +		btc->update_policy_force = true;
-+		_btc_slot_fmt_sent = _btc_slot_fmt;
-+		_btc_slot_fver_sent = _btc_slot_fver;
-+		_btc_slot_order7_sent = _btc_slot_order7;
++		_btc_slot_fmt_sent = slot_fmt;
++		_btc_slot_fver_sent = slot_fver;
++		_btc_slot_order7_sent = slot_order7;
 +	}
 +
 +	rtw89_debug(rtwdev, RTW89_DBG_BTC,
 +		    "[BTC], %s(): slot fmt %d fver %d order7 %d\n", __func__,
-+		    fmt, _btc_slot_fver, _btc_slot_order7);
++		    fmt, slot_fver, slot_order7);
 +
 +	if (fmt == 7)
  		_append_slot_v7(rtwdev);
@@ -131,4 +187,5 @@ is not determined.
  
  static u32 rtw89_btc_fw_rpt_ver(struct rtw89_dev *rtwdev, u32 rpt_map)
 -- 
-Signed-off-by: Hamza Gouda <hraafat357@gmail.com>
+2.43.0
+

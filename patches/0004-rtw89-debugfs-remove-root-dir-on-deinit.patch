@@ -1,18 +1,26 @@
+From 79eb6fdad44d11d6f462a36453d655c8e8747e06 Mon Sep 17 00:00:00 2001
 From: Hamza Gouda <hraafat357@gmail.com>
-Subject: [PATCH] rtw89: debugfs: remove the root-level dir on deinit
+Date: Mon, 7 Dec 2026 02:43:02 +0200
+Subject: [PATCH] wifi: rtw89: debug: remove root-level debugfs dir on deinit
 
 Patch 0001 mounts the debugfs tree at /sys/kernel/debug/rtw89 because
 the wiphy debugfs dir does not exist without CONFIG_CFG80211_DEBUGFS.
 In-tree, cfg80211 removes the wiphy dir on unregister; the root-level
 dir had no owner, so it outlived the module. After a module reload the
 new instance failed with -EEXIST ("failed to create debugfs dir (-17)")
-and every read of the stale btc_info oopsed in freed code (NULL
-dereference in rtw89_mac_write_xtal_si_be, 2026-11-21). Remove the dir
-before freeing the private data its files point at.
+and every read of the stale btc_info oopsed in freed code. Remove the
+dir before freeing the private data its files point at.
 
+Signed-off-by: Hamza Gouda <hraafat357@gmail.com>
+---
+ drivers/net/wireless/realtek/rtw89/debug.c | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/drivers/net/wireless/realtek/rtw89/debug.c b/drivers/net/wireless/realtek/rtw89/debug.c
+index 0ed68f2..ec2b1e7 100644
 --- a/drivers/net/wireless/realtek/rtw89/debug.c
 +++ b/drivers/net/wireless/realtek/rtw89/debug.c
-@@ -5006,6 +5006,8 @@
+@@ -5016,6 +5016,8 @@ void rtw89_debugfs_add_sec1(struct rtw89_dev *rtwdev, struct dentry *debugfs_top
  	rtw89_debugfs_add_r(diag_mac);
  }
  
@@ -21,9 +29,9 @@ before freeing the private data its files point at.
  void rtw89_debugfs_init(struct rtw89_dev *rtwdev)
  {
  	struct dentry *debugfs_topdir;
-@@ -5031,12 +5033,21 @@
- 	pr_info("rtw89: debugfs dir created at /sys/kernel/debug/rtw89 (%px)\n",
- 		debugfs_topdir);
+@@ -5041,12 +5043,21 @@ void rtw89_debugfs_init(struct rtw89_dev *rtwdev)
+ 
+ 	pr_info("rtw89: debugfs dir created at /sys/kernel/debug/rtw89\n");
  
 +	rtw89_debugfs_root = debugfs_topdir;
  	rtw89_debugfs_add_sec0(rtwdev, debugfs_topdir);
@@ -44,4 +52,5 @@ before freeing the private data its files point at.
  }
  #endif
 -- 
-Signed-off-by: Hamza Gouda <hraafat357@gmail.com>
+2.43.0
+

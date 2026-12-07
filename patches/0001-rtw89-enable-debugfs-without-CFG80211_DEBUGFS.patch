@@ -1,9 +1,24 @@
+From 0670fd4cf51aadfba8ee8d28cf3001da2881e1bf Mon Sep 17 00:00:00 2001
 From: Hamza Gouda <hraafat357@gmail.com>
-Subject: [PATCH] rtw89: enable debugfs without CFG80211_DEBUGFS
+Date: Mon, 7 Dec 2026 02:42:21 +0200
+Subject: [PATCH] wifi: rtw89: debug: enable debugfs without CFG80211_DEBUGFS
 
+Kernels built without CONFIG_CFG80211_DEBUGFS (such as liquorix) omit
+wiphy_locked_debugfs_read/write and the wiphy debugfs directory, hiding
+rtw89/btc_info. Provide local wiphy_lock wrappers and mount the rtw89
+debugfs tree at /sys/kernel/debug/rtw89 for out-of-tree coexistence
+diagnostics.
+
+Signed-off-by: Hamza Gouda <hraafat357@gmail.com>
+---
+ drivers/net/wireless/realtek/rtw89/debug.c | 99 +++++++++++++++++++---
+ 1 file changed, 88 insertions(+), 11 deletions(-)
+
+diff --git a/drivers/net/wireless/realtek/rtw89/debug.c b/drivers/net/wireless/realtek/rtw89/debug.c
+index 012ead9..0ed68f2 100644
 --- a/drivers/net/wireless/realtek/rtw89/debug.c
 +++ b/drivers/net/wireless/realtek/rtw89/debug.c
-@@ -143,6 +143,60 @@
+@@ -143,6 +143,70 @@ static ssize_t rtw89_debugfs_file_read_helper(struct wiphy *wiphy, struct file *
  	return n;
  }
  
@@ -15,7 +30,8 @@ Subject: [PATCH] rtw89: enable debugfs without CFG80211_DEBUGFS
 + * CONFIG_CFG80211_DEBUGFS. Provide the same user-copy + handler-under-wiphy-
 + * lock semantics with plain wiphy_lock() in syscall context; unlike the
 + * cfg80211 work-based variant these reads are not cancellable while blocked,
-+ * acceptable for short debug handlers. */
++ * acceptable for short debug handlers.
++ */
 +static ssize_t
 +rtw89_debugfs_wiphy_read(struct wiphy *wiphy, struct file *file,
 +			 char *buf, size_t bufsize,
@@ -29,10 +45,16 @@ Subject: [PATCH] rtw89: enable debugfs without CFG80211_DEBUGFS
 +{
 +	ssize_t n;
 +
++	if (count >= bufsize)
++		return -EINVAL;
++
 +	memset(buf, 0, bufsize);
 +	wiphy_lock(wiphy);
 +	n = handler(wiphy, file, buf, bufsize, data);
 +	wiphy_unlock(wiphy);
++
++	if (n < 0)
++		return n;
 +
 +	return simple_read_from_buffer(userbuf, count, ppos, buf, n);
 +}
@@ -49,6 +71,9 @@ Subject: [PATCH] rtw89: enable debugfs without CFG80211_DEBUGFS
 +{
 +	ssize_t n;
 +
++	if (count >= bufsize)
++		return -EINVAL;
++
 +	memset(buf, 0, bufsize);
 +	if (copy_from_user(buf, userbuf, count))
 +		return -EFAULT;
@@ -64,7 +89,7 @@ Subject: [PATCH] rtw89: enable debugfs without CFG80211_DEBUGFS
  static ssize_t rtw89_debugfs_file_read(struct file *file, char __user *userbuf,
  				       size_t count, loff_t *ppos)
  {
-@@ -166,10 +220,10 @@
+@@ -166,10 +230,10 @@ static ssize_t rtw89_debugfs_file_read(struct file *file, char __user *userbuf,
  	}
  
  	if (opt->rlock) {
@@ -79,7 +104,7 @@ Subject: [PATCH] rtw89: enable debugfs without CFG80211_DEBUGFS
  		debugfs_priv->rused = n;
  
  		return n;
-@@ -206,11 +260,11 @@
+@@ -206,11 +270,11 @@ static ssize_t rtw89_debugfs_file_write(struct file *file,
  		return -ENOMEM;
  
  	if (opt->wlock) {
@@ -96,14 +121,7 @@ Subject: [PATCH] rtw89: enable debugfs without CFG80211_DEBUGFS
  		return n;
  	}
  
-@@ -4956,13 +5010,26 @@
- {
- 	struct dentry *debugfs_topdir;
- 
-+	pr_info("rtw89: debugfs_init enter\n");
-+
- 	rtwdev->debugfs = kmemdup(&rtw89_debugfs_templ,
- 				  sizeof(rtw89_debugfs_templ), GFP_KERNEL);
+@@ -4961,8 +5025,21 @@ void rtw89_debugfs_init(struct rtw89_dev *rtwdev)
  	if (!rtwdev->debugfs)
  		return;
  
@@ -112,18 +130,21 @@ Subject: [PATCH] rtw89: enable debugfs without CFG80211_DEBUGFS
 +	/* Out-of-tree: the wiphy debugfs dir does not exist without
 +	 * CONFIG_CFG80211_DEBUGFS, so mount the tree at the debugfs root.
 +	 * Fixed name keeps this independent of device registration
-+	 * lifetime; collisions only matter for multi-card hosts. */
++	 * lifetime; collisions only matter for multi-card hosts.
++	 */
 +	debugfs_topdir = debugfs_create_dir("rtw89", NULL);
 +	if (IS_ERR_OR_NULL(debugfs_topdir)) {
-+		rtw89_warn(rtwdev, "failed to create debugfs dir (%ld)\n",
-+			   PTR_ERR(debugfs_topdir));
++		rtw89_warn(rtwdev, "failed to create debugfs dir (%d)\n",
++			   PTR_ERR_OR_ZERO(debugfs_topdir));
++		kfree(rtwdev->debugfs);
++		rtwdev->debugfs = NULL;
 +		return;
 +	}
 +
-+	pr_info("rtw89: debugfs dir created at /sys/kernel/debug/rtw89 (%px)\n",
-+		debugfs_topdir);
++	pr_info("rtw89: debugfs dir created at /sys/kernel/debug/rtw89\n");
  
  	rtw89_debugfs_add_sec0(rtwdev, debugfs_topdir);
  	rtw89_debugfs_add_sec1(rtwdev, debugfs_topdir);
+-- 
+2.43.0
 
-Signed-off-by: Hamza Gouda <hraafat357@gmail.com>
