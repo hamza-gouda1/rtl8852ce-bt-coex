@@ -11,17 +11,71 @@ permissions:
 jobs:
   shellcheck:
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Lint shell scripts
-        run: shellcheck --version && shellcheck -S warning scripts/*.sh scripts/bt-afh-guard
-      - name: Syntax check
-        run: for f in scripts/*.sh scripts/bt-afh-guard; do bash -n "$f"; done
+        run: shellcheck --version && shellcheck scripts/*.sh scripts/bt-afh-guard tests/run.sh
+      - name: Syntax check shell scripts
+        run: for f in scripts/*.sh scripts/bt-afh-guard tests/run.sh; do bash -n "$f"; done
+      - name: Compile-check Python scripts and tests
+        run: python3 -m py_compile scripts/*.py tests/*.py
+      - name: Verify systemd unit syntax
+        run: |
+          if command -v systemd-analyze >/dev/null 2>&1; then
+            systemd-analyze verify systemd/bt-afh-guard.service || true
+          fi
+
   tests:
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
-      - name: Run mask-logic tests
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Run unit and integration test suite
         shell: bash
         run: bash tests/run.sh
+
+  patch-and-hygiene:
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Verify kernel patch format and headers
+        run: |
+          shopt -s nullglob
+          for p in patches/*.patch patches/upstream/*.patch; do
+            echo "Checking $p"
+            grep -q '^From: ' "$p"
+            grep -q '^Subject: \[PATCH[^]]*\] wifi: rtw89:' "$p"
+            awk '/^---$/{exit} /^Signed-off-by: /{found=1} END{exit !found}' "$p"
+            grep -q '^diff --git a/' "$p"
+            if grep -nE '^\+.*[[:blank:]]$' "$p"; then
+              echo "Trailing whitespace in added line of $p" >&2
+              exit 1
+            fi
+          done
+      - name: Verify zero proprietary blobs or compiled kernel modules in git
+        run: |
+          if git ls-files | grep -iE '\.(bin|fw|ko|ko\.zst|ko\.xz)$'; then
+            echo "Forbidden binary/firmware/module file tracked in git" >&2
+            exit 1
+          fi
+      - name: Verify PII scrubbing across tracked data and fixtures
+        run: |
+          PAT='ac:f2:3c|hamza-gouda-ASUS|Hamza Gouda|MSA-Student|Gouda iModem|Beanos'
+          if git grep -nE "$PAT" -- data/ tests/fixtures/; then
+            echo "Unscrubbed PII found in tracked text files" >&2
+            exit 1
+          fi
+          while IFS= read -r gz; do
+            if zgrep -nE "$PAT" "$gz"; then
+              echo "Unscrubbed PII found in $gz" >&2
+              exit 1
+            fi
+          done < <(git ls-files 'data/*.gz')
