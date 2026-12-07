@@ -1,0 +1,16 @@
+HOME AP 2.4 GHz ch 3 / 40 MHz, 25 Mbit/s UDP LOAD, 0007 BUILD (2026-12-07).
+
+2026-12-07 02:52, home AP on 2.4 GHz ch 3 (2422 MHz, 40 MHz, -33 dBm),
+build otree-dbg-0007 (patches 0001-0007, fcxtdma=4, fcxslots=1),
+WL FW 0.27.129.4, bt-afh-guard active (0 overlap), SBC-XQ (65.1 kB/s),
+25 Mbit/s UDP TX flood to gateway + 2 Hz ping.
+
+Results (20 s per block):
+- override -1 (driver busy choice, PAUTO_TDW1B1 / 1539): 2498 pkts
+  (65.1 kB/s, 100%), 0 stalls > 50 ms, 3351 kB/s UDP carried, 0% ping
+  loss (70.631 ms avg), 0 link events.
+- override 1536 (PAUTO_TD50B1 forced): 2500 pkts (65.1 kB/s, 100%),
+  0 stalls > 50 ms, 3068 kB/s UDP carried, 0% ping loss (63.066 ms avg),
+  0 link events. (Note: dm_error_map:0x100 persisted from fcxslots=1 slot
+  TLV refusal on W1 20->50 ms transition; firmware kept type:2 TDMA
+  active throughout.)

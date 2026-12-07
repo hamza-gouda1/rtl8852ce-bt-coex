@@ -1,0 +1,3 @@
+[*] recording ACL TX for 25 s on hci0 -> data/link-soak-20261207-025059/3-acl.txt
+[*] done: 3123 ACL TX packets -> data/link-soak-20261207-025059/3-acl.txt
+[*] analyze: bash scripts/analyze-stalls.sh data/link-soak-20261207-025059/3-acl.txt

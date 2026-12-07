@@ -1,0 +1,6 @@
+# link-soak 20261207-025245 dur=20s ping=1 udp=25Mbit/s rtw89_core otree-dbg-0007
+# 	SSID: home-ap-2g
+# 	freq: 2422.0
+# 	signal: -33 dBm
+override -1 | 20s | A2DP 2498 pkts (65.1 kB/s) | stalls>50ms 0 | udp 3351 kB/s | ping 0% loss, avg 70.631 ms | link events 0 | fw tdma type2/rxfl0/pol1539 | valid
+override 1536 | 20s | A2DP 2500 pkts (65.1 kB/s) | stalls>50ms 0 | udp 3068 kB/s | ping 0% loss, avg 63.066 ms | link events 0 | fw tdma type2/rxfl0/pol1536 | valid
