@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-only
-# Remove the bt-afh-guard service and the AAC plugin, and restore the
-# controller's default (all channels usable) host classification.
-# Part of rtl8852ce-bt-coex by Hamza Gouda (GPL-2.0)
+# Remove the bt-afh-guard service and the locally built AAC plugin, and restore
+# the controller's default (all channels usable) host classification.
+# Part of rtl8852ce-bt-coex by Hamza Gouda (GPL-2.0-only)
 # Usage: sudo bash scripts/uninstall.sh
 set -u
 [ "$EUID" -eq 0 ] || { echo "Run with sudo"; exit 1; }
@@ -33,6 +33,23 @@ else
         && echo "[ok] AFH host classification sent via hcitool (status unverifiable)"
 fi
 
-find /usr/lib -path '*spa-0.2/bluez5/libspa-codec-bluez5-aac.so' -delete -print 2>/dev/null \
-    | sed 's/^/[ok] removed /'
+is_pkg_owned() {
+    local f=$1
+    command -v dpkg >/dev/null 2>&1 && dpkg -S "$f" >/dev/null 2>&1 && return 0
+    command -v rpm >/dev/null 2>&1 && rpm -qf "$f" >/dev/null 2>&1 && return 0
+    command -v pacman >/dev/null 2>&1 && pacman -Qo "$f" >/dev/null 2>&1 && return 0
+    return 1
+}
+
+while IFS= read -r aac; do
+    if is_pkg_owned "$aac"; then
+        echo "[skip] kept distro-packaged $aac"
+    elif rm -f "$aac"; then
+        echo "[ok] removed $aac"
+    fi
+done < <(find /usr/lib /usr/lib64 -path '*spa-0.2/bluez5/libspa-codec-bluez5-aac.so' 2>/dev/null)
+
+if [ -e /etc/default/bt-afh-guard ]; then
+    echo "[i] left /etc/default/bt-afh-guard in place (remove manually if no longer needed)"
+fi
 echo "[ok] uninstalled. Restart bluetooth (sudo systemctl restart bluetooth) to drop AAC."

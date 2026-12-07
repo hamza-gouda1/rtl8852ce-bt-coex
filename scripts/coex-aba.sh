@@ -63,7 +63,9 @@
 # while associated), the guard journal for the window, and the ACL capture.
 #
 # Usage (music must already be playing to the earbuds):
-#   sudo bash scripts/coex-aba.sh [-r] [-l MODE] [-L MBPS] [-d SECONDS] [-s SETTLE] [-i IFACE] COND...
+#   sudo bash scripts/coex-aba.sh [-r] [-P] [-N] [-l MODE] [-L MBPS] [-d SECONDS] [-s SETTLE] [-i IFACE] COND...
+#   -P  disable periodic ping (for testing true BTC_WIDLE without ping traffic)
+#   -N  skip PII sanitization (raw local debugging only)
 #   -r  request the firmware's TDMA + CYCLE reports for the whole run
 #       (patch-0003 parameter rtw89_core.btc_rpt_wl_all), so each btc_info
 #       snapshot shows the TDMA state the firmware is actually running
@@ -90,19 +92,23 @@ set -u
 DUR=15
 SETTLE=5
 IFACE=""
-HCI=hci0
+HCI=${HCI:-hci0}
 RPT=0
+NO_PING=0
+SCRUB=1
 LOAD=none
 MBPS=0
-while getopts "rl:L:d:s:i:" o; do
+while getopts "rPNl:L:d:s:i:" o; do
     case $o in
         r) RPT=1 ;;
+        P) NO_PING=1 ;;
+        N) SCRUB=0 ;;
         l) LOAD=$OPTARG ;;
         L) MBPS=$OPTARG ;;
         d) DUR=$OPTARG ;;
         s) SETTLE=$OPTARG ;;
         i) IFACE=$OPTARG ;;
-        *) echo "usage: $0 [-r] [-l down|udp] [-L MBPS] [-d SECONDS] [-s SETTLE] [-i IFACE] COND..." >&2; exit 2 ;;
+        *) echo "usage: $0 [-r] [-P] [-N] [-l down|udp] [-L MBPS] [-d SECONDS] [-s SETTLE] [-i IFACE] COND..." >&2; exit 2 ;;
     esac
 done
 case $LOAD in none|down|udp) ;; *) echo "[FAIL] -l takes down or udp" >&2; exit 2 ;; esac
@@ -140,7 +146,10 @@ if [ "$NEED0003" = 1 ] && { [ ! -w "$PARAMS/btc_tdma_fver" ] || [ ! -w "$PARAMS/
     echo "[FAIL] -r / assoc-fver4 / assoc-tdma7 need the patch-0003 rtw89 build (btc_tdma_fver, btc_tdma_fmt, btc_rpt_wl_all)" >&2; exit 1
 fi
 
-[ -n "$IFACE" ] || IFACE=$(iw dev | awk '$1 == "Interface" { print $2; exit }')
+if [ -z "$IFACE" ]; then
+    IFACE=$(iw dev 2>/dev/null | awk '$1 == "Interface" { iface=$2 } $1 == "type" && $2 == "managed" { print iface; exit }')
+    [ -n "$IFACE" ] || IFACE=$(iw dev | awk '$1 == "Interface" { print $2; exit }')
+fi
 [ -n "$IFACE" ] || { echo "[FAIL] no Wi-Fi interface found" >&2; exit 1; }
 SSID0=$(iw dev "$IFACE" link | awk -F': ' '/SSID/ { print $2 }')
 PS0=$(iw dev "$IFACE" get power_save | awk '{ print $3 }')
@@ -252,6 +261,9 @@ restore() {
     [ -w "$PARAMS/btc_rpt_wl_all" ] && echo N > "$PARAMS/btc_rpt_wl_all"
     nmcli radio wifi on >/dev/null 2>&1
     wait_assoc 40 >/dev/null 2>&1 && iw dev "$IFACE" set power_save "$PS0" 2>/dev/null
+    if [ "$SCRUB" -eq 1 ] && [ -f "$REPO/scripts/sanitize-telemetry.py" ]; then
+        python3 "$REPO/scripts/sanitize-telemetry.py" --in-place "$OUT" >/dev/null 2>&1 || true
+    fi
     [ -n "${SUDO_USER:-}" ] && chown -R "$SUDO_USER": "$OUT" 2>/dev/null
 }
 
@@ -322,7 +334,7 @@ for c in "$@"; do
     { iw dev "$IFACE" link; iw dev "$IFACE" get power_save; } > "$WD/wifi.txt" 2>&1
     PS=$(iw dev "$IFACE" get power_save 2>/dev/null | awk '{ print $3 }')
     PINGPID=""
-    if [ "$c" != off ] && [ -n "$GW" ]; then
+    if [ "$NO_PING" -eq 0 ] && [ "$c" != off ] && [ -n "$GW" ]; then
         ping -I "$IFACE" -i 0.2 -w "$DUR" -q "$GW" > "$WD/ping.txt" 2>&1 &
         PINGPID=$!
     fi
@@ -371,7 +383,7 @@ for c in "$@"; do
     P95=$(echo "$LINE" | sed -n 's/.*p95 \([^|]*\) |.*/\1/p')
     WORST=$(echo "$LINE" | sed -n 's/.*worst \(.*\)$/\1/p')
     PING="-"
-    [ -s "$WD/ping.txt" ] && PING=$(awk -F'[ ,/]+' '/packet loss/ { for (i=1;i<=NF;i++) if ($i ~ /%$/) l=$i } /^rtt/ { a=$8 } END { printf "%s/%sms", l, a }' "$WD/ping.txt")
+    [ -s "$WD/ping.txt" ] && PING=$(awk -F'[ ,/]+' '/packet loss/ { for (i=1;i<=NF;i++) if ($i ~ /%$/) l=$i } /^rtt/ { a=$8 } END { printf "%s/%s", (l ? l : "?"), (a ? a "ms" : "-") }' "$WD/ping.txt")
     GUARD=$(grep -c 'live map' "$WD/guard.txt" 2>/dev/null)
     OVL=$(grep -o '[0-9]* overlap' "$WD/guard.txt" 2>/dev/null | sort -u | tr '\n' ' ')
     ACKS="-"
@@ -382,7 +394,7 @@ for c in "$@"; do
     fi
     # Link events during the capture (the reconnect before it is expected).
     LINKEV=$(journalctl -k --since "@$TC" --no-pager 2>/dev/null | grep -cE "$IFACE: (deauthenticated|disassociated|authentication with .* timed out|associated)")
-    tdma_of() { grep -h tdma_policy "$1" 2>/dev/null | sed -n 's/.*type:\([0-9]*\), rx_flow_ctrl:\([0-9]*\).*policy_type:\([0-9]*\).*/type\1\/rxfl\2\/pol\3/p'; }
+    tdma_of() { grep -m1 -h tdma_policy "$1" 2>/dev/null | sed -n 's/.*type:\([0-9]*\), rx_flow_ctrl:\([0-9]*\).*policy_type:\([0-9]*\).*/type\1\/rxfl\2\/pol\3/p'; }
     TD="$(tdma_of "$WD/btc_before.txt") -> $(tdma_of "$WD/btc_after.txt")"
     printf "%s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | guard readbacks %s: %s | %s | %s | %s | %s\n" \
         "$W" "$c" "${PKTS:-?}" "$RATE" "$BPS" "${STALLS:-?}" "${STARV:-?}" "${P95:-?}" "${WORST:-?}" \

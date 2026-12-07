@@ -21,7 +21,8 @@ DEST=/lib/firmware/updates/rtw89/rtw8852c_fw-2.bin.zst
 fw_version() {   # $1 raw (uncompressed) firmware image
     python3 -I - "$1" <<'EOF'
 import sys
-b = open(sys.argv[1], 'rb').read(8)
+with open(sys.argv[1], 'rb') as fh:
+    b = fh.read(8)
 if len(b) < 8:
     sys.exit("too short to be a firmware image")
 print(f"{b[4]}.{b[5]}.{b[6]}.{b[7]}")
@@ -43,9 +44,20 @@ case ${1:-} in
         check_image "$2"
         echo "[*] installing $2 (version $(fw_version "$2")) as $DEST"
         mkdir -p "$(dirname "$DEST")"
-        zstd -q -f -c "$2" > "$DEST.tmp" && mv "$DEST.tmp" "$DEST" || { echo "[FAIL] write failed" >&2; rm -f "$DEST.tmp"; exit 1; }
-        zstd -q -d -c "$DEST" | cmp -s - "$2" && echo "[OK] installed and verified; reload the driver to use it" \
-            || { echo "[FAIL] verification mismatch; removing" >&2; rm -f "$DEST"; exit 1; } ;;
+        TMP=$(mktemp "$(dirname "$DEST")/.rtw8852c_fw-2.XXXXXX") || { echo "[FAIL] mktemp failed" >&2; exit 1; }
+        if zstd -q -f -c "$2" > "$TMP" && mv "$TMP" "$DEST"; then
+            if zstd -q -d -c "$DEST" | cmp -s - "$2"; then
+                echo "[OK] installed and verified; reload the driver to use it"
+            else
+                echo "[FAIL] verification mismatch; removing" >&2
+                rm -f "$DEST"
+                exit 1
+            fi
+        else
+            echo "[FAIL] write failed" >&2
+            rm -f "$TMP"
+            exit 1
+        fi ;;
     remove)
         [ "$(id -u)" -eq 0 ] || { echo "[FAIL] run with sudo" >&2; exit 1; }
         rm -f "$DEST" && echo "[OK] override removed; the distro blob applies after a driver reload" ;;

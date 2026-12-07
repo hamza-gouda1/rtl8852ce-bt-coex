@@ -45,5 +45,14 @@ ProtectControlGroups=yes
 #   AF_UNIX      - logger's connection to /dev/log for journal logging
 RestrictAddressFamilies=AF_BLUETOOTH AF_NETLINK AF_UNIX
 
+# Additional process hardening compatible with Python/bash/iw/logger.
+MemoryDenyWriteExecute=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+
 [Install]
 WantedBy=multi-user.target

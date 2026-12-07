@@ -82,8 +82,8 @@ def main():
         return sum(d["dt"] for d in g)
 
     def rate(g, k):
-        dur = max(1, duration(g))
-        return sum(d[k] for d in g) / dur
+        dur = duration(g)
+        return sum(d[k] for d in g) / dur if dur > 0 else float("nan")
 
     def median(g, k):
         vals = [d[k] for d in g if d[k] is not None]
