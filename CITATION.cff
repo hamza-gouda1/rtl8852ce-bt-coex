@@ -7,27 +7,23 @@ authors:
   - family-names: Gouda
     given-names: Hamza
     email: hraafat357@gmail.com
-version: 1.1.1
-date-released: "2026-11-20"
+version: 2.0.0
+date-released: "2026-12-07"
 license: GPL-2.0-only
 repository-code: "https://github.com/hamza-gouda1/rtl8852ce-bt-coex"
 abstract: >-
-  Instrumented rtw89 driver patches, a correlated capture harness, and
-  repair tooling for the Realtek RTL8852CE combo card on Linux. On one ASUS
-  laptop the Wi-Fi firmware refuses every coexistence policy command the
-  stock rtw89 sends (so time-division never runs); a driver patch sends the
-  encoding the firmware accepts and the firmware then runs the commanded
-  TDMA. Under a 25 Mbit/s Wi-Fi load, where the stock driver delivered
-  0-27% of the Wi-Fi-off A2DP rate, that patch delivered 100% on 5 GHz and
-  power-save TDMA policies 98-100% on 2.4 GHz; a second patch makes the
-  idle-Wi-Fi policy use power-save TDMA after the plain variant got the
-  station dropped by an AP, and is not yet verified as a build.
-  The toolkit includes a direct-HCI AFH workaround, live policy tuning,
-  verified sends, live-map readback, a hold-down against Wi-Fi flaps,
-  measurement tooling for the Bluetooth-to-Wi-Fi direction and an AFH
-  positive control. The workaround was validated on one laptop. A controlled
-  rerun produced zero measured Wi-Fi overlap under both host classifications,
-  so it could not isolate the guard's independent effect.
+  Kernel-grade diagnostic instrumentation, DKMS packaging, clean git-format-patch
+  series (0001-0007), upstream rtw-next RFC, correlated capture harnesses, and
+  optional AFH tooling for the Realtek RTL8852CE (10ec:c852) on Linux < 7.3.
+  Root cause established from firmware done-ack telemetry: Wi-Fi firmware
+  refuses 35/35 stock SET_CX_POLICY H2C commands (ret 3) because stock rtw89
+  sends TDMA encoding v3/3 instead of v7/4. Patch 0005 selects fcxtdma = 4 for
+  RTL8852C (restoring 100% A2DP delivery on 5 GHz and 98-100% on 2.4 GHz under
+  25 Mbit/s load vs 0-27% stock), and patch 0006 switches idle-Wi-Fi A2DP to
+  PAUTO_TD50B1 (verified on 2.4 GHz 40 MHz idle and 25 Mbit/s UDP load with 0
+  stalls and 0 link events; strict deauthenticating campus-AP re-test pending).
+  Includes read-only diagnostics (coex-diag.sh), PII-sanitizing telemetry tools,
+  and an empirical note on Linux v7.3+ pairing fcxtdma = 4 with fcxslots = 2.
 keywords:
   - linux
   - bluetooth

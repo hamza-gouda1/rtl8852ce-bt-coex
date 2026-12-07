@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-07
+
 ### Found
 - Root cause of the missing time-division on RTL8852C: the Wi-Fi firmware
   refuses every stock `SET_CX_POLICY` H2C (done-ack ret 3; 17/17 on
@@ -62,12 +64,42 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   decoded-btmon text and the native recorder format; includes accumulated
   starvation, p95 and worst gap.
 - `scripts/hci-acl-capture.py`: decoder-free ACL TX recorder on the kernel
-  monitor channel (global bind via HCI_DEV_NONE), replacing btmon traces
-  after btmon was found to abort with a glibc fortify error while decoding
-  the A2DP media stream on bluez 5.72. Handles both the mainline and the
-  pre-3.5 monitor opcode numbering (7.0.13-liquorix), validates its output
-  path (relative, under the current directory, O_NOFOLLOW), and is covered
-  by unittests for both layouts.
+  (btmon aborted with a glibc fortify error while decoding A2DP on bluez 5.72;
+  `hci-acl-capture.py` handles both mainline and pre-3.5 monitor opcode numbering,
+  validates output paths with `O_NOFOLLOW`, and fixes header/data length filtering).
+- **2.4 GHz 40 MHz verification on `0006` + `0007` (2026-12-07):** verified on
+  `linux 7.0.13`, WL FW `0.27.129.4`, channel 3 / 40 MHz (`home-ap-2g`), Soundcore
+  P40i A2DP + `bt-afh-guard`: `100%` delivery (`65.1 kB/s`), `0` stalls > 50 ms,
+  `0` link events under both idle Wi-Fi and 25 Mbit/s UDP load (ping `0%` loss).
+  Observed `dm_error_map:0x100` (`BTC_DCNT_TDMA_NONSYNC`) when changing W1 slot
+  duration on `fcxslots = 1` builds, explaining why mainline `v7.3+` pairs
+  `.fcxtdma = 4` with `.fcxslots = 2`.
+
+### Changed & Hardened
+- Regenerated `patches/0001`–`0007` via `git format-patch` against Linux `7.0.13`
+  with strict `checkpatch.pl` compliance, `%p`/`PTR_ERR_OR_ZERO` safety, `kfree`
+  and bounds fixes in `0001`, `READ_ONCE()`/`U16_MAX`/`U8_MAX` in `0002`–`0003`,
+  a dedicated `{RTL8852C, 0.27.97.0}` `ver_defs` entry (`fcxtdma = 4`) in `0005`,
+  and a `BUILD_BUG_ON` union size guard + `fcxslots` fix in `0007` (`W=1` clean).
+- Added upstream `rtw-next` RFC patch (`patches/upstream/0001-...`), `dkms/dkms.conf`
+  with `BUILD_EXCLUSIVE_KERNEL="^([0-6]\.|7\.[0-2]\.)"`, `dkms/README.md`, and
+  `docs/UPSTREAMING.md`.
+- Added `scripts/coex-diag.sh` (read-only diagnostics collector) and
+  `scripts/sanitize-telemetry.py` (stdlib PII scrubber for text and `.gz` logs).
+- Hardened `scripts/swap-modules.sh` (`--restore`, `>= 7.3` guard, Secure Boot MOK
+  check, auto interface detection, `.ko`/`.ko.xz`/`.ko.zst`, `trap '' HUP`),
+  `scripts/install.sh` / `uninstall.sh` (`DEST_DIR`, `/usr/lib64`, package-owned AAC
+  guard), `scripts/bt-afh-guard` (`2.0.0`, `hci-cmd.py --list-conns`), and capture
+  harnesses; replaced legacy `btmon` use in `scripts/afh-positive-control.sh`.
+- Replaced ad-hoc docs/CI with cohesive root-cause docs, Mermaid diagrams, a
+  `1280x640` social preview (`docs/img/social-preview.{svg,png}`), `patch-and-hygiene`
+  CI checks, release asset workflow, and expanded unit tests (`117` checks).
+- Scrubbed MACs, SSIDs, hostnames, and IPs across `data/` and `tests/fixtures/`,
+  and archived the 2026-11-21 ACL trace as `data/guard-active-20261121-acl.txt.gz`.
+
+### Removed
+- Obsolete legacy scripts (`capture-10min.sh`, `afh-test2.sh`, `btc-policy-test.sh`)
+  and `.github/dependabot.yml` (workflow dependencies updated manually).
 
 ## [1.1.1] - 2026-11-20
 
@@ -220,3 +252,7 @@ saturating download load and clean A2DP audio. See `docs/SOLUTION.md`.
 - AFH mask is not yet persistent across reconnects/channel changes.
 - Control H2C features unsupported by Wi-Fi firmware 0.27.129.4
   (`fcxslots`, `fcxbtafh`, …) cannot be restored from the driver side.
+
+[Unreleased]: https://github.com/hamza-gouda1/rtl8852ce-bt-coex/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/hamza-gouda1/rtl8852ce-bt-coex/compare/v1.1.1...v2.0.0
+[1.1.1]: https://github.com/hamza-gouda1/rtl8852ce-bt-coex/releases/tag/v1.1.1
