@@ -34,9 +34,14 @@ class ParseRecord(unittest.TestCase):
         self.assertEqual(mod.parse_record(acl_tx_record(0, 5, 625, opcode=7), 0), (5, 625))
 
     def test_acl_tx_parsed_liquorix_opcode(self):
-        # 7.0.13-liquorix emits the pre-3.5 numbering: ACL TX = 4 (verified
-        # 2026-11-21 with scripts/hci-monitor-probe.py: 198 records/5 s).
+        # 7.0.13-liquorix emits the pre-3.5 numbering: ACL TX = 4 (198 records/5 s).
         self.assertEqual(mod.parse_record(acl_tx_record(0, 5, 657, opcode=4), 0), (5, 657))
+
+    def test_control_record_length_mismatch_rejected(self):
+        # OPEN_INDEX (opcode 4 on mainline) has 16-byte struct; reject when mlen != 4 + dlen.
+        payload = struct.pack("<HH", 0x2005, 10) + bytes(12)
+        pkt = struct.pack("<HHH", 4, 0, len(payload)) + payload
+        self.assertIsNone(mod.parse_record(pkt, 0))
 
     def test_oversized_frame_rejected(self):
         self.assertIsNone(mod.parse_record(acl_tx_record(0, 5, 2000, opcode=4), 0))

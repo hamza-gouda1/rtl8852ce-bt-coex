@@ -56,11 +56,7 @@ chmod +x "$STUBBIN/iw"
 ORIG_PATH="$PATH"
 
 wifi_block_with_fixture() {   # $1 = fixture case dir; prints wifi_block output with stubbed iw
-    (
-        export IW_FIXTURE_DIR="$FIXTURES/iw/$1"
-        export PATH="$STUBBIN:$PATH"
-        wifi_block
-    )
+    IW_FIXTURE_DIR="$FIXTURES/iw/$1" PATH="$STUBBIN:$ORIG_PATH" wifi_block
 }
 
 # ---------------------------------------------------------------------------
@@ -150,20 +146,27 @@ t "verified sender: hci_send via stubbed python backend"
 # ---------------------------------------------------------------------------
 cat > "$STUBBIN/hci-cmd.py" <<'EOF'
 #!/bin/bash
-# Test stub for scripts/hci-cmd.py: emits HCISTUB_STATUS + HCISTUB_PARAMS.
+# Test stub for scripts/hci-cmd.py: emits HCISTUB_STATUS + HCISTUB_PARAMS or --list-conns.
+if [ "${1:-}" = "--list-conns" ]; then
+    printf '%s\n' "${HCISTUB_CONNS:-handle 4 type 1 00:11:22:33:44:55}"
+    exit 0
+fi
 printf 'status %s\n' "${HCISTUB_STATUS:-0x00}"
 [ -n "${HCISTUB_PARAMS:-}" ] && printf '%s\n' "$HCISTUB_PARAMS"
 exit "${HCISTUB_RC:-0}"
 EOF
 chmod +x "$STUBBIN/hci-cmd.py"
-export PATH="$STUBBIN:$PATH"
+PATH="$STUBBIN:$ORIG_PATH"
+export PATH
+
+read -r -a ALL_USABLE_ARGS <<<"$ALL_USABLE"
 
 TMP_OUT="$STUBBIN/out.txt"
 HCI_CMD_PY="$STUBBIN/hci-cmd.py"
 
 HCI_STATUS=""
 export HCISTUB_STATUS=0x00 HCISTUB_RC=0 HCISTUB_PARAMS=""
-hci_send hci0 0x03 0x003F $ALL_USABLE >"$TMP_OUT"
+hci_send hci0 0x03 0x003F "${ALL_USABLE_ARGS[@]}" >"$TMP_OUT"
 rc=$?
 assert_eq "0x00" "$HCI_STATUS" "python backend: status parsed"
 assert_eq "" "$(cat "$TMP_OUT")" "python backend: no return params for Set AFH"
@@ -178,7 +181,7 @@ assert_eq "0x04 0x00 0x01 0xFF 0xFF 0xFF 0x00 0x00 0x00 0x00 0x00 0x00 0x60" "$(
 
 HCI_STATUS=""
 export HCISTUB_STATUS=0x12 HCISTUB_RC=18
-hci_send hci0 0x03 0x003F $ALL_USABLE >"$TMP_OUT"
+hci_send hci0 0x03 0x003F "${ALL_USABLE_ARGS[@]}" >"$TMP_OUT"
 rc=$?
 assert_eq "0x12" "$HCI_STATUS" "python backend: rejected status captured"
 assert_eq "1" "$rc" "python backend: rejected -> rc 1"
@@ -189,6 +192,7 @@ t "verified sender: hci_send via stubbed hcitool fallback"
 cat > "$STUBBIN/hcitool" <<'STUB'
 #!/bin/bash
 # Test stub for hcitool: replays recorded output (and same-format reject cases).
+[ "${1:-}" = "-i" ] && shift 2
 if [ "${1:-}" = "con" ]; then
     cat "$HCIFIX/hcitool-con.txt"
     exit 0
@@ -206,14 +210,14 @@ TMP_OUT="$STUBBIN/out2.txt"
 export HCI_CMD_PY="" HCIFIX CC_OK CC_REJ
 
 HCI_STATUS=""
-HCITOOL_STUB_CASE=ok hci_send hci0 0x03 0x003F $ALL_USABLE >"$TMP_OUT"
+HCITOOL_STUB_CASE=ok hci_send hci0 0x03 0x003F "${ALL_USABLE_ARGS[@]}" >"$TMP_OUT"
 rc=$?
 assert_eq "0x00" "$HCI_STATUS" "hcitool fallback: status parsed"
 assert_eq "" "$(cat "$TMP_OUT")" "hcitool fallback: no return params for Set AFH"
 assert_eq "0" "$rc" "hcitool fallback: rc 0 on accept"
 
 HCI_STATUS=""
-HCITOOL_STUB_CASE=reject hci_send hci0 0x03 0x003F $ALL_USABLE >"$TMP_OUT"
+HCITOOL_STUB_CASE=reject hci_send hci0 0x03 0x003F "${ALL_USABLE_ARGS[@]}" >"$TMP_OUT"
 rc=$?
 assert_eq "0x12" "$HCI_STATUS" "hcitool fallback: rejected status captured"
 assert_eq "1" "$rc" "hcitool fallback: rejected -> rc 1"
@@ -225,7 +229,7 @@ assert_eq "0x00" "$HCI_STATUS" "hcitool fallback: read-afh status"
 assert_eq "0x04 0x00 0x01 0x00 0x00 0x00 0xF8 0xFF 0xFF 0xFF 0xFF 0xFF 0x7F" "$(cat "$TMP_OUT")" "hcitool fallback: recorded return params parsed"
 
 HCI_STATUS=""
-HCITOOL_STUB_CASE=nocc hci_send hci0 0x03 0x003F $ALL_USABLE >"$TMP_OUT"
+HCITOOL_STUB_CASE=nocc hci_send hci0 0x03 0x003F "${ALL_USABLE_ARGS[@]}" >"$TMP_OUT"
 rc=$?
 assert_eq "" "$HCI_STATUS" "hcitool fallback: NO-CC leaves HCI_STATUS empty"
 assert_eq "1" "$rc" "hcitool fallback: NO-CC -> rc 1"
@@ -233,8 +237,11 @@ assert_eq "1" "$rc" "hcitool fallback: NO-CC -> rc 1"
 # ---------------------------------------------------------------------------
 t "live-map readback: handle enumeration, map extraction, overlap count"
 # ---------------------------------------------------------------------------
-export PATH="$STUBBIN:$PATH"   # stub hcitool: `hcitool con` -> one ACL handle 4
-assert_eq "4" "$(list_acl_handles)" "list_acl_handles: hcitool con -> ACL handle 4"
+export PATH="$STUBBIN:$PATH"   # stub hcitool and hci-cmd.py
+assert_eq "4" "$(list_acl_handles)" "list_acl_handles: hci-cmd.py --list-conns -> ACL handle 4"
+HCI_CMD_PY=""
+assert_eq "4" "$(list_acl_handles)" "list_acl_handles: hcitool -i fallback -> ACL handle 4"
+HCI_CMD_PY="$STUBBIN/hci-cmd.py"
 
 export HCISTUB_STATUS=0x00 HCISTUB_RC=0 HCISTUB_PARAMS="0x04 0x00 0x01 0xFF 0xFF 0xFF 0x00 0x00 0x00 0x00 0x00 0x00 0x60"
 export HCI_CMD_PY="$STUBBIN/hci-cmd.py"
@@ -307,11 +314,34 @@ validate_config
 assert_eq "3" "$GUARD_MHZ" "valid custom values survive validation"
 
 # ---------------------------------------------------------------------------
-t "version and help"
+t "version, help, dry-run, coex-diag, and wifi-fw-override"
 # ---------------------------------------------------------------------------
-assert_eq "bt-afh-guard $GUARD_VERSION" "$(bash "$REPO/scripts/bt-afh-guard" --version)" "--version output"
+assert_eq "bt-afh-guard 2.0.0" "$(bash "$REPO/scripts/bt-afh-guard" --version)" "--version output"
 help_count=$(bash "$REPO/scripts/bt-afh-guard" --help 2>&1 | grep -c 'Usage:')
 assert_eq "1" "$help_count" "--help prints usage"
+
+dry_out=$(IW_FIXTURE_DIR="$FIXTURES/iw/ch11-40" PATH="$STUBBIN:$ORIG_PATH" bash "$REPO/scripts/bt-afh-guard" --dry-run)
+assert_eq "1" "$(echo "$dry_out" | grep -c 'Wi-Fi block: 2430-2474 MHz')" "--dry-run prints Wi-Fi block"
+assert_eq "1" "$(echo "$dry_out" | grep -c '(34/79 channels usable)')" "--dry-run prints usable channel count"
+
+diag_help=$(bash "$REPO/scripts/coex-diag.sh" --help 2>&1 | grep -c 'Usage: coex-diag.sh')
+assert_eq "1" "$diag_help" "coex-diag.sh --help prints usage"
+
+printf '<!doctype html><html>bad</html>' > "$STUBBIN/html.bin"
+if bash "$REPO/scripts/wifi-fw-override.sh" show "$STUBBIN/html.bin" >/dev/null 2>&1; then
+    f "wifi-fw-override.sh should reject HTML"
+else
+    p
+fi
+python3 - "$STUBBIN/fakefw.bin" <<'PY'
+import sys
+buf = bytearray(1050000)
+buf[4:8] = bytes([0, 27, 129, 4])
+with open(sys.argv[1], 'wb') as fh:
+    fh.write(buf)
+PY
+fw_ver=$(bash "$REPO/scripts/wifi-fw-override.sh" show "$STUBBIN/fakefw.bin")
+assert_eq "1" "$(echo "$fw_ver" | grep -c 'version 0.27.129.4')" "wifi-fw-override.sh show parses version"
 
 # ---------------------------------------------------------------------------
 t "analyze-stalls.sh: canned decoded-btmon trace"

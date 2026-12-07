@@ -2,6 +2,6 @@ phy#0
 	Interface wlan0
 		ifindex 3
 		wdev 0x1
-		addr ac:f2:3c:c4:f9:41
+		addr 02:00:00:00:00:01
 		ssid Test
 		type managed
