@@ -5,6 +5,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- Tightened `dkms/dkms.conf` `BUILD_EXCLUSIVE_KERNEL` from
+  `^([0-6]\.|7\.[0-2]\.)` to `^7\.0\.` so DKMS pins prepared Linux `7.0`
+  sources to their matching `MAJOR.MINOR` series and skips co-installed
+  fallback kernels (such as Ubuntu `6.8.0-*`) cleanly instead of failing
+  `dpkg`/APT updates on `struct debugfs_short_fops` and
+  `ieee80211_emulate_switch_vif_chanctx`. Updated `dkms/README.md` with
+  automatic series pinning and fallback-kernel `dpkg` recovery steps, and
+  added `BUILD_EXCLUSIVE_KERNEL` regex assertions to `tests/run.sh`.
+
 ## [2.0.0] - 2026-12-07
 
 ### Found

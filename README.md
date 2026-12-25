@@ -103,7 +103,7 @@ cp /path/to/rtl8852ce-bt-coex/patches/Makefile .
 make -j"$(nproc)"
 ```
 
-For persistent DKMS builds across kernel updates within `< 7.3`, see [`dkms/README.md`](dkms/README.md) (including UEFI Secure Boot MOK signing and `>= 7.3` removal).
+For persistent DKMS builds across point updates within your prepared `< 7.3` kernel series, see [`dkms/README.md`](dkms/README.md) (including UEFI Secure Boot MOK signing, fallback-kernel `dpkg` recovery, and `>= 7.3` removal).
 
 ### 2. Swap Modules with Automatic Rollback
 
@@ -147,7 +147,7 @@ sudo bash scripts/uninstall.sh         # clean removal + resets host AFH map
 | Path | Contents |
 |---|---|
 | [`patches/`](patches/) | Linux `7.0.13` `rtw89` patch series (`0001`–`0007`), parameterized `Makefile`, and standalone upstream RFC in [`patches/upstream/`](patches/upstream/) |
-| [`dkms/`](dkms/) | [`dkms.conf`](dkms/dkms.conf) and [`dkms/README.md`](dkms/README.md) for pre-`7.3` DKMS builds, Secure Boot MOK signing, and `v7.3+` EOL removal |
+| [`dkms/`](dkms/) | [`dkms.conf`](dkms/dkms.conf) and [`dkms/README.md`](dkms/README.md) for pre-`7.3` DKMS builds pinned to the prepared kernel series, Secure Boot MOK signing, and `v7.3+` EOL removal |
 | [`scripts/`](scripts/) | [`coex-diag.sh`](scripts/coex-diag.sh), [`swap-modules.sh`](scripts/swap-modules.sh), [`coex-aba.sh`](scripts/coex-aba.sh), [`link-soak.sh`](scripts/link-soak.sh), [`btc-h2c-ack-probe.sh`](scripts/btc-h2c-ack-probe.sh), [`btc-slot-probe.sh`](scripts/btc-slot-probe.sh), [`btc-slot-ab.sh`](scripts/btc-slot-ab.sh), [`wifi-fw-override.sh`](scripts/wifi-fw-override.sh), [`hci-acl-capture.py`](scripts/hci-acl-capture.py), [`hci-cmd.py`](scripts/hci-cmd.py), [`sanitize-telemetry.py`](scripts/sanitize-telemetry.py), `bt-afh-guard`, and PipeWire/BlueZ helpers |
 | [`docs/`](docs/) | [`ROOT-CAUSE.md`](docs/ROOT-CAUSE.md) · [`UPSTREAMING.md`](docs/UPSTREAMING.md) · [`MEASUREMENTS.md`](docs/MEASUREMENTS.md) · [`SOLUTION.md`](docs/SOLUTION.md) · [`USAGE.md`](docs/USAGE.md) |
 | [`tests/`](tests/) | Dependency-free bash + Python `unittest` suite ([`tests/run.sh`](tests/run.sh)) |
