@@ -407,6 +407,40 @@ for m in "$(build_mask 2400 2424)" "$(build_mask 2400 2444)" "$(build_mask 2425 
 done
 
 # ---------------------------------------------------------------------------
+t "dkms.conf: BUILD_EXCLUSIVE_KERNEL pins to the prepared kernel series"
+# ---------------------------------------------------------------------------
+if bash -n "$REPO/dkms/dkms.conf"; then
+    p
+else
+    f "dkms/dkms.conf failed bash -n syntax check"
+fi
+dkms_re=$(
+    # shellcheck disable=SC2034
+    kernelver="7.0.13-3-liquorix-amd64"
+    # shellcheck disable=SC2034
+    kernel_source_dir="/lib/modules/7.0.13-3-liquorix-amd64/build"
+    # shellcheck disable=SC1091
+    source "$REPO/dkms/dkms.conf"
+    printf '%s' "$BUILD_EXCLUSIVE_KERNEL"
+)
+assert_eq "^7\\.0\\." "$dkms_re" "dkms.conf BUILD_EXCLUSIVE_KERNEL matches prepared 7.0 series"
+for kver in 7.0.13-3-liquorix-amd64 7.0.0-42-generic; do
+    if [[ $kver =~ $dkms_re ]]; then
+        p
+    else
+        f "dkms.conf BUILD_EXCLUSIVE_KERNEL should match $kver"
+    fi
+done
+for kver in 6.8.0-163-generic 6.17.0-14-generic 6.18.7-061807-generic \
+            7.1.0-1-generic 7.2.0-1-generic 7.3.0-1-generic 7.00.1-generic; do
+    if [[ $kver =~ $dkms_re ]]; then
+        f "dkms.conf BUILD_EXCLUSIVE_KERNEL should reject $kver"
+    else
+        p
+    fi
+done
+
+# ---------------------------------------------------------------------------
 t "hci-cmd.py: packet parser and kernel struct layouts (python unittest)"
 # ---------------------------------------------------------------------------
 if command -v python3 >/dev/null 2>&1; then
